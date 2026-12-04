@@ -366,6 +366,7 @@ Each one implies the layers below it, so you only ever annotate for the topmost 
 | `path` | pluralised entity name | Base path of the resource |
 | `packageName` | `""` | Sub-package appended to the base package |
 | `makeAbstract` | `false` | Mark the controller `abstract` and omit `@RestController`/`@RequestMapping`, so a subclass can map it |
+| `readOnly` | `false` | Generate only the read endpoints — see [Read-only controllers](#read-only-controllers) |
 | `allowSlashes` | `false` | Allow slashes in default endpoints by id (e.g. `/{*id}`) |
 | `view` | `Void.class` | Jackson JSON view (`@JsonView`) applied to controller and standard CRUD endpoints as default |
 | `listView` | `Void.class` | Jackson JSON view (`@JsonView`) applied to list endpoints (e.g. `/entities` / `findAll`) |
@@ -606,6 +607,40 @@ The default page size comes from [`getAll.page.size`](#configuration) and is unb
 > [!WARNING]
 > Spring Forge does not register a `@ControllerAdvice`. `getById` on a missing row throws
 > `EntityNotFoundException`, which Spring renders as a 500 unless you map it yourself.
+
+### Read-only controllers
+
+`@WithRestController(readOnly = true)` exposes a resource for reading only:
+
+```java
+@Entity
+@WithRestController(readOnly = true)
+@GetOrCreate
+public class Planet implements HasName {
+    // ...
+    @ManyToOne
+    @WithEndpoints
+    private Galaxy galaxy;
+}
+```
+
+The controller extends `ForgeReadOnlyController` instead of `ForgeController`, and only these routes are generated:
+
+| Method | Path |
+|:---|:---|
+| `GET` | `/{path}` |
+| `GET` | `/{path}/{id}` |
+| `HEAD` | `/{path}/{id}` |
+| `GET` | `/{path}/count` |
+| `GET` | `/{path}/{id}/{sub}` — the `read` endpoint of each `@WithEndpoints` / `@WithGetEndpoint` |
+
+`POST /{path}`, `PUT`/`PATCH`/`DELETE /{path}/{id}`, `@GetOrCreate` and the `addNew`, `linkExisting` and
+`remove` association endpoints are not mapped at all, so requests to them get Spring MVC's own 404 or 405
+instead of reaching the service — no security rule needed. Filters, sorting, views and `listType` work as usual.
+
+The generated service is unchanged: `create`, `update`, `patch`, `deleteById`, `getOrCreate` and the association
+methods (`addNewGalaxy`, `addExistingGalaxy`, …) are still there for hand-written code, scheduled jobs or a custom
+controller.
 
 ### PATCH semantics
 

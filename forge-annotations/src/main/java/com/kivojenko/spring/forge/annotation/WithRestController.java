@@ -36,6 +36,18 @@ public @interface WithRestController {
     boolean makeAbstract() default false;
 
     /**
+     * Whether the generated controller should expose only read endpoints.
+     * If true, the controller extends {@code ForgeReadOnlyController} and only {@code GET /{path}},
+     * {@code GET /{path}/{id}}, {@code HEAD /{path}/{id}}, {@code GET /{path}/count} and the read association
+     * endpoints are generated; there is no create, update, patch, delete, get-or-create or write association
+     * ({@code addNew}, {@code linkExisting}, {@code remove}) endpoint. The generated service is unchanged, so
+     * hand-written code can still write.
+     *
+     * @return true if the controller should be read-only, false otherwise
+     */
+    boolean readOnly() default false;
+
+    /**
      * Whether default endpoints by id should allow slashes (e.g. {@code /{*id}}).
      *
      * @return true if default endpoints by id should allow slashes, false otherwise

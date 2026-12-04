@@ -3,6 +3,7 @@ package com.kivojenko.spring.forge.jpa.generator;
 import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.DELETE_MAPPING;
 import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.FORGE_ABSTRACT_CONTROLLER;
 import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.FORGE_CONTROLLER;
+import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.FORGE_READ_ONLY_CONTROLLER;
 import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.GET_MAPPING;
 import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.HTTP_STATUS;
 import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.JSON_VIEW;
@@ -61,7 +62,10 @@ public final class ControllerGenerator {
    * @return the type specification
    */
   public static TypeSpec generate(JpaEntityModel model) {
-    var baseController = model.isAbstract() ? FORGE_ABSTRACT_CONTROLLER : FORGE_CONTROLLER;
+    var readOnly = model.getRequirements().wantsReadOnlyController();
+    var baseController = readOnly
+        ? FORGE_READ_ONLY_CONTROLLER
+        : model.isAbstract() ? FORGE_ABSTRACT_CONTROLLER : FORGE_CONTROLLER;
     var superClass = ParameterizedTypeName.get(
         baseController,
         model.getEntityType(),
@@ -74,7 +78,9 @@ public final class ControllerGenerator {
     var javadoc = CodeBlock
         .builder()
         .add("Generated REST controller for {@link $T}.\n", model.getEntityType())
-        .add("Provides endpoints for standard CRUD operations and custom relations.\n")
+        .add(readOnly
+            ? "Provides read-only endpoints and read endpoints of custom relations.\n"
+            : "Provides endpoints for standard CRUD operations and custom relations.\n")
         .build();
     builder.addJavadoc(javadoc);
 
@@ -96,7 +102,7 @@ public final class ControllerGenerator {
       );
     }
 
-    var getOrCreates = model.isAbstract() ? List.<GetOrCreateModel>of() : GetOrCreateModel.resolve(model);
+    var getOrCreates = model.isAbstract() || readOnly ? List.<GetOrCreateModel>of() : GetOrCreateModel.resolve(model);
     for (var cfg : getOrCreates) {
       var mapping = AnnotationSpec.builder(POST_MAPPING).addMember("value", "$S", cfg.path());
       // Several get-or-creates may share a path; the request parameters tell them apart.
@@ -212,7 +218,10 @@ public final class ControllerGenerator {
 
     addStandardOverrides(builder, model);
 
-    model.getEndpointRelations().forEach(r -> r.addEndpoint(builder));
+    model.getEndpointRelations()
+        .stream()
+        .filter(r -> !readOnly || r.isReadEndpoint())
+        .forEach(r -> r.addEndpoint(builder));
 
     return builder.build();
   }
@@ -259,6 +268,10 @@ public final class ControllerGenerator {
             .addStatement("return service.exists($L)", idName)
             .build()
     );
+
+    if (model.getRequirements().wantsReadOnlyController()) {
+      return;
+    }
 
     // update
     var updateBuilder = MethodSpec

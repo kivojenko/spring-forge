@@ -149,6 +149,16 @@ public abstract class EndpointRelation {
     }
   }
 
+  /**
+   * Whether this endpoint only reads data (a {@code GET} endpoint). Read-only controllers
+   * ({@code @WithRestController(readOnly = true)}) generate only such endpoints.
+   *
+   * @return true if the endpoint does not modify data
+   */
+  public boolean isReadEndpoint() {
+    return false;
+  }
+
   public FieldSpec getControllerField() {
     return null;
   }

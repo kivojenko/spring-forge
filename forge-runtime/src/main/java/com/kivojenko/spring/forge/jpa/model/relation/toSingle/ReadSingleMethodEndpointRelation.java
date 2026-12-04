@@ -14,6 +14,11 @@ import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.GET_MAPPING;
  */
 @SuperBuilder
 public class ReadSingleMethodEndpointRelation extends EndpointRelation {
+
+  @Override
+  public boolean isReadEndpoint() {
+    return true;
+  }
   private final String methodName;
 
   protected String generatedMethodName() {

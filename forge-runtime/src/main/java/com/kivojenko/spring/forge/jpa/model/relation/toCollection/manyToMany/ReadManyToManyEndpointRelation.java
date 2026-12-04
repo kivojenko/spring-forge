@@ -17,6 +17,11 @@ import static com.kivojenko.spring.forge.jpa.utils.StringUtils.getterName;
  */
 @SuperBuilder
 public class ReadManyToManyEndpointRelation extends EndpointRelation {
+
+  @Override
+  public boolean isReadEndpoint() {
+    return true;
+  }
   protected String generatedMethodName() {
     return getterName(getFieldName());
   }

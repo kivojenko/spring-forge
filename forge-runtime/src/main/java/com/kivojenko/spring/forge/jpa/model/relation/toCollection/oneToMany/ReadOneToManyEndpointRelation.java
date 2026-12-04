@@ -13,6 +13,11 @@ import static com.kivojenko.spring.forge.jpa.utils.StringUtils.capitalize;
 
 @SuperBuilder
 public class ReadOneToManyEndpointRelation extends EndpointRelation {
+
+  @Override
+  public boolean isReadEndpoint() {
+    return true;
+  }
   private final String methodName;
 
   protected String generatedMethodName() {

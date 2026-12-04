@@ -196,6 +196,10 @@ public record JpaEntityRequirements(
         return controllerAnnotation != null && controllerAnnotation.makeAbstract();
     }
 
+    public boolean wantsReadOnlyController() {
+        return controllerAnnotation != null && controllerAnnotation.readOnly();
+    }
+
     public boolean wantsAllowSlashes() {
         if (explicitAllowSlashes != null) {
             return explicitAllowSlashes;
