@@ -922,7 +922,7 @@ Other attributes:
 | `targetField` | `""` | Filter on a field *of* the association or `@Embedded` value (`category.name`, `dye.colorIndex`), or an absolute path from the root entity when placed on a transient field |
 | `required` | `false` | Adds `@NotNull` (`@NotBlank` for `String`, `@NotEmpty` for a set of values) to the DTO; the controller validates with `@Valid` |
 | `orNull` | `false` | Also match rows where the column is `NULL` |
-| `isPresent` | `false` | Presence filter named `has<Field>` unless `name` is set: `true` → `isNotNull()` (`isNotEmpty()` for collections), `false` → `isNull()` / `isEmpty()` |
+| `isPresent` | `false` | Presence filter named `has<Field>` unless `name` is set: `true` → `isNotNull()` (`isNotEmpty()` for collections), `false` → `isNull()` / `isEmpty()`. Through a collection (`targetField` crossing one), `true` asks whether some element holds a value and `false` whether none does — `any()….isNotNull().not()`, a `NOT EXISTS` |
 | `family` | `""` | Groups this filter with others of the same family; members are OR-ed with each other (`@FilterFamily` on the entity can make it `AND` or `EXISTS`), the family AND-ed with the rest |
 | `accentInsensitive` | `false` | Accent-insensitive string match through PostgreSQL `unaccent()` — see [Accent-insensitive matching](#accent-insensitive-matching) |
 
@@ -934,6 +934,10 @@ private String description;        // ?description=… and ?hasDescription=true
 @Embedded
 @FilterField(targetField = "colorIndex", isPresent = true)
 private Dye dye;                   // ?hasDye=true → dye.colorIndex is not null
+
+@OneToMany(mappedBy = "brand")
+@FilterField(name = "hasAffiliateLinks", targetField = "variations.affiliateLinks.id", isPresent = true)
+private Set<Product> products;     // ?hasAffiliateLinks=false → no product has a variation with a link
 ```
 
 #### Accent-insensitive matching

@@ -357,13 +357,18 @@ public class FilterFieldModel {
     }
     if (present) {
       var collection = scalarCollection || originalIterable && (targetField == null || targetField.isEmpty());
+      var path = getTargetFieldName();
+      var presence = collection ? "isNotEmpty()" : "isNotNull()";
       builder.beginControlFlow("if ($L != null)", getName());
       builder.beginControlFlow("if ($L)", getName());
-      builder.addStatement("$L.$L(entity.$L.$L())", sink, combinator, getTargetFieldName(),
-                           collection ? "isNotEmpty" : "isNotNull");
+      builder.addStatement("$L.$L(entity.$L.$L)", sink, combinator, path, presence);
       builder.nextControlFlow("else");
-      builder.addStatement("$L.$L(entity.$L.$L())", sink, combinator, getTargetFieldName(),
-                           collection ? "isEmpty" : "isNull");
+      if (path.contains(".any()")) {
+        // Through a collection, "absent" means no element holds a value: NOT EXISTS, not "some element is null"
+        builder.addStatement("$L.$L(entity.$L.$L.not())", sink, combinator, path, presence);
+      } else {
+        builder.addStatement("$L.$L(entity.$L.$L())", sink, combinator, path, collection ? "isEmpty" : "isNull");
+      }
       builder.endControlFlow();
       builder.endControlFlow();
       return;
