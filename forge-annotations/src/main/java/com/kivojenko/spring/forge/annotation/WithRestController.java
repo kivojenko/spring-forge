@@ -48,6 +48,34 @@ public @interface WithRestController {
     boolean readOnly() default false;
 
     /**
+     * Spring Security expression a caller must satisfy to use any endpoint of the generated controller,
+     * e.g. {@code "hasRole('ADMIN')"}. It is generated as {@code @PreAuthorize} on every endpoint method,
+     * so the application needs {@code spring-security} and {@code @EnableMethodSecurity}.
+     * {@link #readAccess()} and {@link #writeAccess()} override it for read and write endpoints.
+     * If empty (and no override is set), no access rule is generated.
+     *
+     * @return the access expression for all endpoints
+     */
+    String access() default "";
+
+    /**
+     * Spring Security expression for the read endpoints ({@code GET} and {@code HEAD}: list, count, by id,
+     * existence and read association endpoints), e.g. {@code "permitAll()"}. Overrides {@link #access()}.
+     *
+     * @return the access expression for read endpoints
+     */
+    String readAccess() default "";
+
+    /**
+     * Spring Security expression for the write endpoints ({@code POST}, {@code PUT}, {@code PATCH},
+     * {@code DELETE}: create, update, patch, delete, get-or-create and write association endpoints),
+     * e.g. {@code "hasRole('ADMIN')"}. Overrides {@link #access()}.
+     *
+     * @return the access expression for write endpoints
+     */
+    String writeAccess() default "";
+
+    /**
      * Whether default endpoints by id should allow slashes (e.g. {@code /{*id}}).
      *
      * @return true if default endpoints by id should allow slashes, false otherwise

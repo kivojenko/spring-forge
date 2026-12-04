@@ -200,6 +200,22 @@ public record JpaEntityRequirements(
         return controllerAnnotation != null && controllerAnnotation.readOnly();
     }
 
+    /** The {@code @PreAuthorize} expression for read endpoints, or {@code null} if none. */
+    public String readAccess() {
+        return effectiveAccess(controllerAnnotation == null ? "" : controllerAnnotation.readAccess());
+    }
+
+    /** The {@code @PreAuthorize} expression for write endpoints, or {@code null} if none. */
+    public String writeAccess() {
+        return effectiveAccess(controllerAnnotation == null ? "" : controllerAnnotation.writeAccess());
+    }
+
+    private String effectiveAccess(String specific) {
+        if (specific != null && !specific.isBlank()) return specific;
+        var shared = controllerAnnotation == null ? "" : controllerAnnotation.access();
+        return shared == null || shared.isBlank() ? null : shared;
+    }
+
     public boolean wantsAllowSlashes() {
         if (explicitAllowSlashes != null) {
             return explicitAllowSlashes;

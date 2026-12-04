@@ -367,6 +367,9 @@ Each one implies the layers below it, so you only ever annotate for the topmost 
 | `packageName` | `""` | Sub-package appended to the base package |
 | `makeAbstract` | `false` | Mark the controller `abstract` and omit `@RestController`/`@RequestMapping`, so a subclass can map it |
 | `readOnly` | `false` | Generate only the read endpoints — see [Read-only controllers](#read-only-controllers) |
+| `access` | `""` | Spring Security expression required for every endpoint — see [Access rules](#access-rules) |
+| `readAccess` | `""` | Expression for `GET`/`HEAD` endpoints; overrides `access` |
+| `writeAccess` | `""` | Expression for `POST`/`PUT`/`PATCH`/`DELETE` endpoints; overrides `access` |
 | `allowSlashes` | `false` | Allow slashes in default endpoints by id (e.g. `/{*id}`) |
 | `view` | `Void.class` | Jackson JSON view (`@JsonView`) applied to controller and standard CRUD endpoints as default |
 | `listView` | `Void.class` | Jackson JSON view (`@JsonView`) applied to list endpoints (e.g. `/entities` / `findAll`) |
@@ -642,6 +645,43 @@ The generated service is unchanged: `create`, `update`, `patch`, `deleteById`, `
 methods (`addNewGalaxy`, `addExistingGalaxy`, …) are still there for hand-written code, scheduled jobs or a custom
 controller.
 
+### Access rules
+
+`access`, `readAccess` and `writeAccess` declare who may call a generated controller. Each is a
+[Spring Security expression](https://docs.spring.io/spring-security/reference/servlet/authorization/method-security.html#authorization-expressions)
+and is generated as `@PreAuthorize` on the controller's endpoint methods:
+
+```java
+// public reads, admin-only writes
+@WithRestController(readAccess = "permitAll()", writeAccess = "hasRole('ADMIN')")
+public class Announcement { … }
+
+// admins and auditors only, and nothing to write
+@WithRestController(readOnly = true, access = "hasAnyRole('ADMIN', 'AUDITOR')")
+public class AuditEntry { … }
+```
+
+| Endpoints | Rule used |
+|---|---|
+| Read: `GET /{path}`, `GET /{path}/count`, `GET`/`HEAD /{path}/{id}`, `read` association endpoints, `@WithGetEndpoint` | `readAccess`, else `access` |
+| Write: `POST /{path}`, `PUT`/`PATCH`/`DELETE /{path}/{id}`, `@GetOrCreate`, `addNew`/`linkExisting`/`remove` association endpoints | `writeAccess`, else `access` |
+
+A blank rule generates nothing, so controllers without these attributes are unchanged, and setting only
+`writeAccess` leaves the reads open. When a write rule is set, the generated controller overrides `create` so
+that it carries the annotation too. Callers who fail a rule get Spring Security's usual answer: 401/403 for
+anonymous users (depending on your entry point), 403 for authenticated ones.
+
+> [!IMPORTANT]
+> The rules are enforced by Spring Security method security. Your application needs `spring-security`
+> on the classpath and `@EnableMethodSecurity` on a configuration class; without it the annotations are
+> ignored and the endpoints stay open. Spring Forge itself does not depend on Spring Security, so applications
+> that do not use these attributes need nothing extra. URL rules in your `SecurityFilterChain` still apply on
+> top of them.
+
+With `makeAbstract = true`, the generated methods carry the rules into your subclass. If the subclass
+overrides an endpoint method or adds new ones, put `@PreAuthorize` on them yourself.
+The service layer is not annotated, so hand-written code calling the service is not checked.
+
 ### PATCH semantics
 
 `PATCH` takes a partial JSON object and merges it into the managed entity:
@@ -651,6 +691,9 @@ controller.
 - collections are merged **in place** (`clear()` + `addAll()`), keeping Hibernate's collection
   management and `orphanRemoval` intact;
 - fields absent from the body keep their values; `null` clears a field;
+- only properties a `POST`/`PUT` body could set are applied: fields marked `@JsonIgnore`,
+  `@JsonProperty(access = READ_ONLY)` or listed in a class-level `@JsonIgnoreProperties` are skipped
+  silently, as Jackson skips them on `PUT`;
 - entity associations given by id — a `@ManyToOne`, an owning-side `@OneToOne` or the elements of a
   `@ManyToMany` — are replaced by the stored row, so the response carries the full referenced
   entity rather than an id-only copy:

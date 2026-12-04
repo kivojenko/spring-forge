@@ -15,8 +15,10 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.util.ReflectionUtils;
 import java.lang.reflect.Field;
 import java.util.Collection;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 /**
  * Abstract base class for generated services.
@@ -182,10 +184,14 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
 
     Class<?> clazz = entity.getClass();
     var references = new PatchReferenceResolver(entityManager, objectMapper());
+    var writable = writableProperties(clazz);
     for (var entry : fields.entrySet()) {
       String name = entry.getKey();
       if (name == null || name.isBlank() || name.equalsIgnoreCase("id")) {
         continue;
+      }
+      if (!writable.contains(name)) {
+        continue; // @JsonIgnore'd, read-only or not a JSON property at all: PUT/POST could not set it either
       }
 
       Field field = ReflectionUtils.findField(clazz, name);
@@ -247,6 +253,28 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
 
     var fixed = fixPatch(entity);
     return repository.save(fixed);
+  }
+
+  /**
+   * Names of the properties Jackson would deserialise on {@code clazz}, i.e. what a POST or PUT body can set.
+   * Properties marked {@code @JsonIgnore}, {@code @JsonProperty(access = READ_ONLY)}, listed in a class-level
+   * {@code @JsonIgnoreProperties} or without any mutator are left out. Both the JSON name and the Java field name
+   * are included, since PATCH looks fields up by name.
+   */
+  private Set<String> writableProperties(Class<?> clazz) {
+    var config = objectMapper().getDeserializationConfig();
+    var description = config.introspect(config.constructType(clazz));
+    var ignored = config.getDefaultPropertyIgnorals(clazz, description.getClassInfo()).findIgnoredForDeserialization();
+
+    var names = new HashSet<String>();
+    for (var property : description.findProperties()) {
+      if (property.getMutator() == null || ignored.contains(property.getName())) {
+        continue;
+      }
+      names.add(property.getName());
+      names.add(property.getInternalName());
+    }
+    return names;
   }
 
   /**

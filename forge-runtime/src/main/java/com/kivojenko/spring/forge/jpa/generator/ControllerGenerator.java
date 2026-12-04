@@ -13,6 +13,7 @@ import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.PAGEABLE;
 import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.PAGEABLE_DEFAULT;
 import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.PATCH_MAPPING;
 import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.PATH_VARIABLE;
+import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.PRE_AUTHORIZE;
 import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.POST_MAPPING;
 import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.PUT_MAPPING;
 import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.REQUEST_BODY;
@@ -223,7 +224,67 @@ public final class ControllerGenerator {
         .filter(r -> !readOnly || r.isReadEndpoint())
         .forEach(r -> r.addEndpoint(builder));
 
+    applyAccess(builder, model, baseController == FORGE_CONTROLLER);
+
     return builder.build();
+  }
+
+  /**
+   * Adds {@code @PreAuthorize} to every endpoint method: the read expression to {@code GET}/{@code HEAD}
+   * mappings, the write expression to the others. When a write expression is set on a controller that
+   * inherits {@code create} from {@code ForgeController}, {@code create} is overridden so it can carry it too.
+   */
+  private static void applyAccess(TypeSpec.Builder builder, JpaEntityModel model, boolean inheritsCreate) {
+    var readAccess = model.getRequirements().readAccess();
+    var writeAccess = model.getRequirements().writeAccess();
+    if (readAccess == null && writeAccess == null) return;
+
+    if (writeAccess != null && inheritsCreate) {
+      builder.addMethod(
+          MethodSpec
+              .methodBuilder("create")
+              .addAnnotation(POST_MAPPING)
+              .addAnnotation(AnnotationSpec.builder(RESPONSE_STATUS).addMember("code", "$T.CREATED", HTTP_STATUS).build())
+              .addModifiers(Modifier.PUBLIC)
+              .addAnnotation(Override.class)
+              .returns(model.getEntityType())
+              .addParameter(ParameterSpec.builder(model.getEntityType(), "entity").addAnnotation(VALID).addAnnotation(REQUEST_BODY).build())
+              .addStatement("return service.create(entity)")
+              .build()
+      );
+    }
+
+    var methods = builder.methodSpecs;
+    for (int i = 0; i < methods.size(); i++) {
+      var method = methods.get(i);
+      var kind = endpointKind(method);
+      if (kind == null) continue;
+      var expression = kind ? readAccess : writeAccess;
+      if (expression == null) continue;
+      methods.set(i, method.toBuilder()
+          .addAnnotation(AnnotationSpec.builder(PRE_AUTHORIZE).addMember("value", "$S", expression).build())
+          .build());
+    }
+  }
+
+  /** {@code true} for a read endpoint, {@code false} for a write endpoint, {@code null} if not an endpoint. */
+  private static Boolean endpointKind(MethodSpec method) {
+    for (var annotation : method.annotations) {
+      var type = annotation.type;
+      if (type.equals(GET_MAPPING)) return true;
+      if (type.equals(POST_MAPPING) || type.equals(PUT_MAPPING) || type.equals(PATCH_MAPPING) || type.equals(DELETE_MAPPING)) {
+        return false;
+      }
+      if (type.equals(REQUEST_MAPPING)) {
+        var methodMember = annotation.members.get("method");
+        if (methodMember == null) return null;
+        var text = methodMember.toString();
+        return text.contains("GET") || text.contains("HEAD")
+            ? !(text.contains("POST") || text.contains("PUT") || text.contains("PATCH") || text.contains("DELETE"))
+            : false;
+      }
+    }
+    return null;
   }
 
   private static void addStandardOverrides(TypeSpec.Builder builder, JpaEntityModel model) {

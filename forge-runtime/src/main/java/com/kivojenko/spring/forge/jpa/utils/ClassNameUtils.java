@@ -67,6 +67,7 @@ public interface ClassNameUtils {
 
   ClassName FORGE_ABSTRACT_CONTROLLER = ClassName.get(ForgeAbstractController.class);
   ClassName FORGE_CONTROLLER = ClassName.get(ForgeController.class);
+  ClassName PRE_AUTHORIZE = ClassName.get("org.springframework.security.access.prepost", "PreAuthorize");
   ClassName FORGE_READ_ONLY_CONTROLLER = ClassName.get(ForgeReadOnlyController.class);
   ClassName FORGE_SERVICE = ClassName.get(ForgeService.class);
   ClassName HAS_NAME_REPOSITORY = ClassName.get(HasNameRepository.class);
