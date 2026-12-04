@@ -846,6 +846,7 @@ Other attributes:
 | `orNull` | `false` | Also match rows where the column is `NULL` |
 | `isPresent` | `false` | Presence filter named `has<Field>` unless `name` is set: `true` → `isNotNull()` (`isNotEmpty()` for collections), `false` → `isNull()` / `isEmpty()` |
 | `family` | `""` | Groups this filter with others of the same family; members are OR-ed with each other (`@FilterFamily` on the entity can make it `AND` or `EXISTS`), the family AND-ed with the rest |
+| `accentInsensitive` | `false` | Accent-insensitive string match through PostgreSQL `unaccent()` — see [Accent-insensitive matching](#accent-insensitive-matching) |
 
 ```java
 @FilterField(orNull = true)
@@ -856,6 +857,37 @@ private String description;        // ?description=… and ?hasDescription=true
 @FilterField(targetField = "colorIndex", isPresent = true)
 private Dye dye;                   // ?hasDye=true → dye.colorIndex is not null
 ```
+
+#### Accent-insensitive matching
+
+`accentInsensitive = true` makes a `String` filter accent-insensitive: the target and the supplied value are
+both passed through PostgreSQL's `unaccent()` before the `stringMatchMode` comparison. It is independent
+of case, so pair it with an `*_IGNORE_CASE` mode to ignore both.
+
+```java
+@FilterField(stringMatchMode = StringMatchMode.CONTAINS_IGNORE_CASE, accentInsensitive = true)
+private String brand;
+```
+
+```
+GET /cosmetics?brand=madara   # finds MÁDARA, Mādara and Madara
+GET /cosmetics?brand=mádara   # finds the same rows — accents in the query are ignored too
+```
+
+```java
+// generated
+builder.and(Expressions.stringTemplate("function('unaccent', {0})", entity.brand)
+    .containsIgnoreCase(Expressions.stringTemplate("function('unaccent', {0})", Expressions.constant(brand))));
+```
+
+It applies wherever the string match mode does — `*_ANY` modes, shared names, collection targets — and
+`@FilterSearchField` takes the same attribute. Without it, accents are matched exactly, as before.
+
+> [!IMPORTANT]
+> The database needs the `unaccent` extension, which ships with PostgreSQL's contrib modules:
+> `CREATE EXTENSION IF NOT EXISTS unaccent;` (e.g. in a Flyway/Liquibase migration). A query on a
+> database without it fails with `function unaccent(…) does not exist`. `unaccent()` is not `IMMUTABLE`,
+> so a plain index on the column is not used for these matches.
 
 #### Several values at once
 
@@ -1124,6 +1156,7 @@ A request like `GET /posts?search=spring` will match posts where `title`, `conte
 | Attribute | Default | Description |
 |---|---|---|
 | `stringMatchMode` | `CONTAINS` | String matching mode (`CONTAINS`, `CONTAINS_IGNORE_CASE`, `STARTS_WITH`, `STARTS_WITH_IGNORE_CASE`, `ENDS_WITH`, `ENDS_WITH_IGNORE_CASE`, `EQUALS`, `EQUALS_IGNORE_CASE`, etc.) |
+| `accentInsensitive` | `false` | Match accent-insensitively through PostgreSQL `unaccent()`, so `?search=madara` finds `MÁDARA` — see [Accent-insensitive matching](#accent-insensitive-matching) |
 | `targetField` | `""` | Target path relative to association/embedded field or absolute path |
 | `name` | `""` (resolves to `"search"`) | Search parameter name in the filter DTO |
 

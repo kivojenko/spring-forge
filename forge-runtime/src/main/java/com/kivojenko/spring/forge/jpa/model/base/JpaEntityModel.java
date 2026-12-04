@@ -1,5 +1,6 @@
 package com.kivojenko.spring.forge.jpa.model.base;
 
+import com.kivojenko.spring.forge.annotation.filter.StringMatchMode;
 import com.kivojenko.spring.forge.annotation.filter.FamilyMatchMode;
 import com.kivojenko.spring.forge.jpa.factory.EndpointRelationResolver;
 import com.kivojenko.spring.forge.jpa.factory.FilterFieldModelFactory;
@@ -723,9 +724,8 @@ public final class JpaEntityModel {
             builder.addStatement("var $L = new $T()", searchSink, BooleanBuilder.class);
             for (int i = 0; i < searchFieldList.size(); i++) {
                 var sf = searchFieldList.get(i);
-                var op = FilterFieldModel.stringOperator(sf.getStringMatchMode());
                 sf.addSearchPredicate(
-                        builder, searchSink, searchParamName, i, op, getEntityPathType(), getJpaId().name());
+                        builder, searchSink, searchParamName, i, getEntityPathType(), getJpaId().name());
             }
             builder.beginControlFlow("if ($L.hasValue())", searchSink);
             builder.addStatement("$L.and($L)", BUILDER_VAR_NAME, searchSink);
@@ -771,11 +771,13 @@ public final class JpaEntityModel {
             return;
         }
 
-        var op = FilterFieldModel.stringOperator(group.getFirst().getAnnotation().stringMatchMode());
+        var primary = group.getFirst().getAnnotation();
+        var mode = primary.stringMatchMode();
+        var accentInsensitive = primary.accentInsensitive();
 
         // A *_ANY mode carries several values: each of them is matched against each target, all OR-ed
         if (field.isMultiString()) {
-            addMultiStringFieldFiltering(builder, field, group, sink, combinator, op);
+            addMultiStringFieldFiltering(builder, field, group, sink, combinator, mode, accentInsensitive);
             return;
         }
 
@@ -784,19 +786,19 @@ public final class JpaEntityModel {
         builder.beginControlFlow("if ($L != null && !$L.isBlank())", field.getName(), field.getName());
         // Initialize OR expression with the first mapping
         builder.addStatement(
-                "var $L = entity.$L." + op + "($L)",
+                "var $L = $L",
                 expr,
-                group.getFirst().getTargetFieldName(),
-                field.getName()
+                FilterFieldModel.stringMatch(
+                        "entity." + group.getFirst().getTargetFieldName(), mode, accentInsensitive, field.getName())
         );
         // Chain remaining mappings with .or(...)
         for (int i = 1; i < group.size(); i++) {
             builder.addStatement(
-                    "$L = $L.or(entity.$L." + op + "($L))",
+                    "$L = $L.or($L)",
                     expr,
                     expr,
-                    group.get(i).getTargetFieldName(),
-                    field.getName()
+                    FilterFieldModel.stringMatch(
+                            "entity." + group.get(i).getTargetFieldName(), mode, accentInsensitive, field.getName())
             );
         }
         builder.addStatement("$L.$L($L)", sink, combinator, expr);
@@ -849,7 +851,8 @@ public final class JpaEntityModel {
             List<FilterFieldModel> group,
             String sink,
             String combinator,
-            String op
+            StringMatchMode mode,
+            boolean accentInsensitive
     ) {
         var values = field.getName();
         var valueSink = field.multiValueSink();
@@ -862,8 +865,8 @@ public final class JpaEntityModel {
         builder.addStatement("continue");
         builder.endControlFlow();
         for (var member : group) {
-            builder.addStatement(
-                    "$L.or(entity.$L." + op + "($L))", valueSink, member.getTargetFieldName(), value);
+            builder.addStatement("$L.or($L)", valueSink, FilterFieldModel.stringMatch(
+                    "entity." + member.getTargetFieldName(), mode, accentInsensitive, value));
         }
         builder.endControlFlow();
         builder.beginControlFlow("if ($L.hasValue())", valueSink);

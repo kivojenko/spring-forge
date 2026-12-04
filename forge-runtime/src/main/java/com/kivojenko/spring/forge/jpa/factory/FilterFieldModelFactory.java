@@ -142,6 +142,7 @@ public class FilterFieldModelFactory {
               .annotation(annotation)
               .name(searchName)
               .stringMatchMode(annotation.stringMatchMode())
+              .accentInsensitive(annotation.accentInsensitive())
               .targetField(targetField)
               .targetPath(targetPath)
               .originalIterable(isIterable)

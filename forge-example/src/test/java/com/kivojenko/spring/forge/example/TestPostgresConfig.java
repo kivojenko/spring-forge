@@ -4,6 +4,7 @@ import com.zaxxer.hikari.HikariConfig;
 import com.zaxxer.hikari.HikariDataSource;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.context.annotation.Bean;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.testcontainers.containers.PostgreSQLContainer;
 
 import javax.sql.DataSource;
@@ -29,6 +30,9 @@ public class TestPostgresConfig {
         config.setUsername(postgres.getUsername());
         config.setPassword(postgres.getPassword());
         config.setDriverClassName("org.postgresql.Driver");
-        return new HikariDataSource(config);
+        var dataSource = new HikariDataSource(config);
+        // Accent-insensitive filters (accentInsensitive = true) call unaccent()
+        new JdbcTemplate(dataSource).execute("CREATE EXTENSION IF NOT EXISTS unaccent");
+        return dataSource;
     }
 }

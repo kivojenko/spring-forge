@@ -26,6 +26,8 @@ public class FilterSearchFieldModel {
   FilterSearchField annotation;
   String name;
   StringMatchMode stringMatchMode;
+  /** Whether the match compares {@code unaccent()} of both sides — see {@link FilterSearchField#accentInsensitive()}. */
+  boolean accentInsensitive;
   String targetField;
   String targetPath;
   String targetFieldName;
@@ -98,13 +100,13 @@ public class FilterSearchFieldModel {
       String sink,
       String searchParam,
       int index,
-      String op,
       TypeName entityPathType,
       String idName
   ) {
     var segments = collectionSegments();
     if (segments == null) {
-      builder.addStatement("$L.or(entity.$L.$L($L))", sink, getTargetFieldName(), op, searchParam);
+      builder.addStatement("$L.or($L)", sink, FilterFieldModel.stringMatch(
+          "entity." + getTargetFieldName(), stringMatchMode, accentInsensitive, searchParam));
       return;
     }
 
@@ -130,7 +132,7 @@ public class FilterSearchFieldModel {
 
     var leaf = segments.getLast();
     var value = leaf.isEmpty() ? previous : previous + "." + leaf;
-    subquery.add(".where($L.$L($L))", value, op, searchParam);
+    subquery.add(".where($L)", FilterFieldModel.stringMatch(value, stringMatchMode, accentInsensitive, searchParam));
 
     builder.addStatement("$L.or(entity.$L.in($L))", sink, idName, subquery.build());
   }

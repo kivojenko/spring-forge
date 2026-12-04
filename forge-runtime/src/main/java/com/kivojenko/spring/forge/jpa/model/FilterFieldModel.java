@@ -380,8 +380,8 @@ public class FilterFieldModel {
         return;
       }
       builder.beginControlFlow("if ($L != null && !$L.isBlank())", getName(), getName());
-      addAnd(builder, sink, combinator, "$L." + stringOperator(annotation.stringMatchMode()) + "($L)",
-             subject(), getName());
+      addAnd(builder, sink, combinator, "$L",
+             stringMatch(subject(), annotation.stringMatchMode(), annotation.accentInsensitive(), getName()));
       builder.endControlFlow();
     } else if (NUMERIC_TYPES.contains(typeName) || DATE_TYPES.contains(typeName)) {
       if (annotation.comparisonMatchMode() == ComparisonMatchMode.EXACT
@@ -481,6 +481,37 @@ public class FilterFieldModel {
     };
   }
 
+  /**
+   * The SQL function an accent-insensitive match wraps both sides in, called through JPQL's
+   * {@code function()} so Hibernate passes it to the database unchanged.
+   */
+  public static final String UNACCENT_TEMPLATE = "function('unaccent', {0})";
+
+  /**
+   * The predicate matching {@code subject} against {@code value} with a string match mode: e.g.
+   * {@code entity.name.containsIgnoreCase(name)}, or — accent-insensitively — the same call on both sides
+   * wrapped in {@code unaccent()}.
+   *
+   * @param subject       the string expression matched (a path, or a collection element alias)
+   * @param mode          the configured string match mode
+   * @param accentInsensitive whether to compare {@code unaccent(subject)} with {@code unaccent(value)}
+   * @param value         the Java expression holding the supplied value
+   * @return the predicate expression
+   */
+  public static CodeBlock stringMatch(Object subject, StringMatchMode mode, boolean accentInsensitive, Object value) {
+    var op = stringOperator(mode);
+    if (!accentInsensitive) {
+      return CodeBlock.of("$L.$L($L)", subject, op, value);
+    }
+    return CodeBlock.of("$L.$L($L)", unaccent(subject), op,
+                        unaccent(CodeBlock.of("$T.constant($L)", EXPRESSIONS, value)));
+  }
+
+  /** Wraps a string expression in the database's {@code unaccent()} function. */
+  private static CodeBlock unaccent(Object expression) {
+    return CodeBlock.of("$T.stringTemplate($S, $L)", EXPRESSIONS, UNACCENT_TEMPLATE, expression);
+  }
+
   /** The local holding the {@code BooleanBuilder} the values of a multi-value string filter are OR-ed into. */
   public String multiValueSink() {
     return "__" + getName() + "Builder";
@@ -511,8 +542,8 @@ public class FilterFieldModel {
     builder.beginControlFlow("if ($L == null || $L.isBlank())", value, value);
     builder.addStatement("continue");
     builder.endControlFlow();
-    builder.addStatement("$L.or($L.$L($L))", valueSink, subject(),
-                         stringOperator(annotation.stringMatchMode()), value);
+    builder.addStatement("$L.or($L)", valueSink,
+                         stringMatch(subject(), annotation.stringMatchMode(), annotation.accentInsensitive(), value));
     builder.endControlFlow();
 
     builder.beginControlFlow("if ($L.hasValue())", valueSink);

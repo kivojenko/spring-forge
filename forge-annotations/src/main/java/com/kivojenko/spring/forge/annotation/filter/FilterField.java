@@ -25,6 +25,19 @@ public @interface FilterField {
   StringMatchMode stringMatchMode() default StringMatchMode.CONTAINS;
 
   /**
+   * Makes the string match accent-insensitive: both the target and the supplied value are passed through
+   * PostgreSQL's {@code unaccent()} before the {@link #stringMatchMode()} comparison, so {@code madara}
+   * matches {@code MÁDARA} (with an {@code *_IGNORE_CASE} mode) and {@code mádara} matches {@code madara}.
+   * Combine it with an {@code *_IGNORE_CASE} mode to ignore case as well.
+   *
+   * <p>Requires the {@code unaccent} extension in the database ({@code CREATE EXTENSION IF NOT EXISTS
+   * unaccent}). Ignored for targets that are not strings.
+   *
+   * @return {@code true} to ignore accents and other diacritics when matching
+   */
+  boolean accentInsensitive() default false;
+
+  /**
    * Defines how elements of a collection field must match the provided filter values.
    *
    * @return the iterable match mode (e.g., ANY or ALL)
