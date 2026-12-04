@@ -158,6 +158,13 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
    * (clear + add) so that {@code orphanRemoval}/all-delete-orphan mappings keep working and the
    * managed collection wrapper is preserved.
    *
+   * <p>Entity associations ({@code @ManyToOne}, owning-side {@code @OneToOne}, elements of {@code @ManyToMany})
+   * given as an object carrying the target's id, e.g. {@code {"category": {"id": 8}}}, are replaced by the managed
+   * row loaded by that id (the id attribute comes from the JPA metamodel, so it need not be called {@code id}).
+   * Other properties sent alongside the id are ignored. An id that matches no row is a {@code 400 Bad Request};
+   * {@code null} clears a single association and empties a to-many one. Values without an id are deserialised as
+   * before.
+   *
    * <p>Entity-specific wiring (bidirectional back-references, shared-value resolution) should be
    * performed by overriding {@link #fixPatch(Object)}.
    *
@@ -174,6 +181,7 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
     }
 
     Class<?> clazz = entity.getClass();
+    var references = new PatchReferenceResolver(entityManager, objectMapper());
     for (var entry : fields.entrySet()) {
       String name = entry.getKey();
       if (name == null || name.isBlank() || name.equalsIgnoreCase("id")) {
@@ -186,12 +194,36 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
       }
       field.setAccessible(true);
 
+      Object current = ReflectionUtils.getField(field, entity);
+
+      // Associations given by id ({"category": {"id": 8}}, "tags": [{"id": 1}]) point at existing rows:
+      // load those instead of deserialising detached copies that carry nothing but the id.
+      var association = references.associationTarget(clazz, name, field);
+      if (association != null) {
+        if (Collection.class.isAssignableFrom(field.getType())) {
+          var resolved = references.resolveMany(association, entry.getValue());
+          if (current instanceof Collection<?>) {
+            @SuppressWarnings("unchecked")
+            Collection<Object> managed = (Collection<Object>) current;
+            managed.clear();
+            managed.addAll(resolved);
+          } else {
+            Collection<Object> fresh = java.util.Set.class.isAssignableFrom(field.getType())
+                ? new java.util.LinkedHashSet<>(resolved)
+                : resolved;
+            ReflectionUtils.setField(field, entity, fresh);
+          }
+        } else {
+          ReflectionUtils.setField(field, entity, references.resolveOne(association, entry.getValue(), field));
+        }
+        continue;
+      }
+
       // Deserialize into the field's generic type so collection elements and nested
       // objects become real entities (Set<ProductImage>), not raw LinkedHashMaps.
       JavaType javaType = objectMapper().getTypeFactory().constructType(field.getGenericType());
       Object value = objectMapper().convertValue(entry.getValue(), javaType);
 
-      Object current = ReflectionUtils.getField(field, entity);
       if (current instanceof Collection<?> && value instanceof Collection<?>) {
         // Mutate the managed collection in place (never replace the instance, which would
         // break all-delete-orphan mappings and detach Hibernate's collection wrapper).

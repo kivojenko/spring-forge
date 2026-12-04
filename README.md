@@ -615,7 +615,26 @@ The default page size comes from [`getAll.page.size`](#configuration) and is unb
   generic collections work;
 - collections are merged **in place** (`clear()` + `addAll()`), keeping Hibernate's collection
   management and `orphanRemoval` intact;
+- fields absent from the body keep their values; `null` clears a field;
+- entity associations given by id — a `@ManyToOne`, an owning-side `@OneToOne` or the elements of a
+  `@ManyToMany` — are replaced by the stored row, so the response carries the full referenced
+  entity rather than an id-only copy:
+
+  ```json
+  { "category": { "id": 8 }, "tags": [{ "id": 1 }, { "id": 2 }], "country": { "code": "EE" } }
+  ```
+
+  The id attribute is read from the JPA metamodel, so targets keyed by something other than `id`
+  (here `Country.code`) work too. Other properties sent next to the id are ignored — PATCH links
+  the row, it does not edit it. An id that matches no row is a `400 Bad Request` naming the entity
+  and id. `null` clears a single association and empties a `@ManyToMany`. Objects without an id,
+  `@OneToMany` children, `@ElementCollection`s and targets with a composite `@IdClass` are
+  deserialised as before;
 - the [`fixPatch`](#service-hooks) hook runs on the merged entity just before saving.
+
+`PUT` does not do this lookup: it saves through JPA `merge`, which already loads a non-cascaded
+reference by its id, and for a `cascade = MERGE` association copies the body into the referenced
+row on purpose — replacing it with the stored row would silently drop that change.
 
 ---
 
