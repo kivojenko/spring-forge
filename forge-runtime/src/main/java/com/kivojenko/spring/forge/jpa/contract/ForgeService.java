@@ -122,10 +122,16 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
    */
   @Transactional
   public E create(E entity) {
+    var tree = tree();
+    var placement = tree == null ? null : tree.place(entity, null);
     entity = fixParameters(entity);
 
     // Ensure DB-generated values (e.g., defaults, triggers) are materialized
     entity = repository.saveAndFlush(entity);
+    if (tree != null) {
+      tree.apply(placement, entity);
+      entityManager.flush();
+    }
     entityManager.refresh(entity);
     return entity;
   }
@@ -144,9 +150,15 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
       throw new EntityNotFoundException();
     }
     setId(entity, id);
+    var tree = tree();
+    var placement = tree == null ? null : tree.place(entity, entityManager.find(getEntityClass(), id));
     entity = fixParameters(entity);
 
-    return repository.save(entity);
+    var saved = repository.save(entity);
+    if (tree != null) {
+      tree.apply(placement, saved);
+    }
+    return saved;
   }
 
   /**
@@ -167,6 +179,9 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
    * {@code null} clears a single association and empties a to-many one. Values without an id are deserialised as
    * before.
    *
+   * <p>{@link ForgeTree} fields are applied last, together: a parent or children that would make a loop are a
+   * {@code 400 Bad Request}.
+   *
    * <p>Entity-specific wiring (bidirectional back-references, shared-value resolution) should be
    * performed by overriding {@link #fixPatch(Object)}.
    *
@@ -185,6 +200,9 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
     Class<?> clazz = entity.getClass();
     var references = new PatchReferenceResolver(entityManager, objectMapper());
     var writable = writableProperties(clazz);
+    var tree = EntityTree.of(clazz, entityManager, references);
+    Field treeParent = null;
+    Field treeChildren = null;
     for (var entry : fields.entrySet()) {
       String name = entry.getKey();
       if (name == null || name.isBlank() || name.equalsIgnoreCase("id")) {
@@ -197,6 +215,14 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
       Field field = ReflectionUtils.findField(clazz, name);
       if (field == null) {
         continue; // unknown field - skip
+      }
+      if (tree != null && tree.isParent(field)) {
+        treeParent = field;
+        continue;
+      }
+      if (tree != null && tree.isChildren(field)) {
+        treeChildren = field;
+        continue;
       }
       field.setAccessible(true);
 
@@ -251,8 +277,25 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
       }
     }
 
-    var fixed = fixPatch(entity);
-    return repository.save(fixed);
+    var moves = treeParent != null || treeChildren != null;
+    var placement = moves
+        ? tree.patch(entity, treeParent != null, valueOf(fields, treeParent), treeChildren != null, valueOf(fields, treeChildren))
+        : null;
+
+    var saved = repository.save(fixPatch(entity));
+    if (moves) {
+      tree.apply(placement, saved);
+    }
+    return saved;
+  }
+
+  private static Object valueOf(Map<String, Object> fields, Field field) {
+    return field == null ? null : fields.get(field.getName());
+  }
+
+  /** The tree this entity is part of, or {@code null} if it has no {@link ForgeTree} fields. */
+  private EntityTree tree() {
+    return EntityTree.of(getEntityClass(), entityManager, new PatchReferenceResolver(entityManager, objectMapper()));
   }
 
   /**

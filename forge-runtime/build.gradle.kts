@@ -80,6 +80,7 @@ dependencies {
 
     compileOnly("org.springframework:spring-web")
     compileOnly("com.fasterxml.jackson.core:jackson-databind")
+    compileOnly("tools.jackson.core:jackson-databind")
     compileOnly("org.springframework.data:spring-data-jpa")
     compileOnly("org.hibernate.orm:hibernate-core")
 

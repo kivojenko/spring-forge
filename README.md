@@ -1438,6 +1438,46 @@ spring:
         parent_links: false
 ```
 
+### Trees
+
+Put `@ForgeTree` (from `forge-runtime`) on the parent and, if there is one, on the children of an entity that points at
+its own type:
+
+```java
+@ForgeTree
+@ManyToOne(fetch = FetchType.LAZY)
+private Topic parent;
+
+@ForgeTree
+@OneToMany(mappedBy = "parent")
+private Set<Topic> children = new HashSet<>();
+```
+
+Both are then references in requests and responses, whatever else the entity has. An id with another name keeps it
+(`{"code": "A"}`).
+
+```json
+{"id": 5, "name": "Scrubs", "parent": {"id": 1}, "children": [{"id": 7}, {"id": 9}]}
+```
+
+| In a request | Effect |
+|---|---|
+| `"parent": {"id": 1}` | moves it under 1 |
+| `"parent": null`, or left out of a `PUT` | makes it a root |
+| `"children": [{"id": 7}]` | makes these its only children; the others become roots |
+| `"children": []` | `PATCH`: releases all children. `PUT`: keeps them, see below |
+| `children` left out | keeps its children |
+| an unknown or missing id, or a loop | `400 Bad Request`, nothing is saved |
+
+Only the id of a reference is read: the other rows are moved, never edited. `fixParameters` and `fixPatch` already see
+the stored parent and children.
+
+> [!NOTE]
+> A `PUT` cannot tell an empty `children` from a missing one, so it keeps the children for both. Use `PATCH` to release
+> them all. Loops are checked on create, `PUT` and `PATCH`, not by an association endpoint on `parent`.
+
+Reading the children of a list of entities takes a query per entity; `@BatchSize` on `children` groups them.
+
 ### `ForgePersistenceAspect`
 
 AOP hooks around the generated persistence calls. Extend it, implement `entityType()`, mark it

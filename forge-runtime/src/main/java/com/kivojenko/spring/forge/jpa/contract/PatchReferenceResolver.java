@@ -96,7 +96,7 @@ final class PatchReferenceResolver {
    * Loads the row {@code raw} points at, or returns {@code null} when {@code raw} carries no id (the caller then
    * deserialises it as a new object).
    */
-  private Object resolveById(EntityType<?> target, Object raw) {
+  Object resolveById(EntityType<?> target, Object raw) {
     var idAttribute = target.getId(target.getIdType().getJavaType());
     Object id;
     if (raw instanceof Map<?, ?> map) {
