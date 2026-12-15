@@ -45,6 +45,9 @@ dependencies {
     testImplementation("org.testcontainers:postgresql")
     testImplementation("com.fasterxml.jackson.datatype:jackson-datatype-jsr310:2.18.3")
 
+    testImplementation("net.javacrumbs.shedlock:shedlock-core:7.12.0")
+    testImplementation("net.javacrumbs.shedlock:shedlock-provider-jdbc-template:7.12.0")
+
     // Compile-time error checks run the processor directly
     testImplementation(project(":forge-processor"))
     testImplementation(project(":forge-annotations"))

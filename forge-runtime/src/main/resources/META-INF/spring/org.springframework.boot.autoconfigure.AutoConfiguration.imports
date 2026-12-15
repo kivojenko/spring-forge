@@ -1,1 +1,2 @@
 com.kivojenko.spring.forge.jpa.contract.persistence.SharedValuesAutoConfiguration
+com.kivojenko.spring.forge.jpa.contract.persistence.StoredCountsAutoConfiguration

@@ -1510,6 +1510,55 @@ the stored parent and children.
 
 Reading the children of a list of entities takes a query per entity; `@BatchSize` on `children` groups them.
 
+### Stored counts
+
+`@CountOf` (from `forge-runtime`) keeps a column filled with the size of an association, so that lists can show, filter
+and sort by it without loading anything:
+
+```java
+@OneToMany(mappedBy = "brand")
+private Set<Product> products = new HashSet<>();
+
+@CountOf(value = "products", cron = "0 0 3 * * *")
+private int numberOfProducts;
+```
+
+- `value` — an association, or a path: `"variations.ingredients"` counts each distinct ingredient once. A mapped
+  superclass may declare the count of an association its subclasses map. A path that does not exist stops the start.
+- `cron` — as in `@Scheduled`: six fields, `${my.property:0 0 3 * * *}`, or `"-"` for never. Every midnight by default.
+- The field is an `int` or a `long`, or their wrappers. It is read-only in JSON, and a `PUT` keeps the stored number.
+
+Each recount is one query per column, and only numbers that changed are written. The schedule needs
+`@EnableScheduling`.
+
+**Several instances.** If the application has a [ShedLock](https://github.com/lukas-krecan/ShedLock) `LockProvider`
+bean, one instance at a time recounts each column. Without one every instance does, which is harmless but repeats the
+query. The settings for all counts are in `springforge.yml`:
+
+```yml
+counts:
+  lock:
+    atMostFor: 10m    # the lock is free again after this if its instance dies
+    atLeastFor: 10s   # keeps an instance whose clock is behind from repeating a quick recount
+```
+
+The lock is named after the entity and the field, such as `CountOf_Brand.numberOfProducts`. Name it yourself if needed:
+
+```java
+@CountOf(value = "products", cron = "0 0 3 * * *", lockName = "countBrandProducts")
+```
+
+Counts with the same `lockName` and `cron` are recounted together under one lock. A name over 64 characters, the size of
+ShedLock's column, stops the start.
+
+Between two runs, recount through the `StoredCounts` bean, which takes no lock:
+
+```java
+storedCounts.recount(Brand.class);           // all brands, e.g. after an import
+storedCounts.recount(Brand.class, brandId);  // one, within the current transaction
+storedCounts.recountAll();
+```
+
 ### `ForgePersistenceAspect`
 
 AOP hooks around the generated persistence calls. Extend it, implement `entityType()`, mark it
@@ -1578,7 +1627,8 @@ public class ProductReadLogger extends ForgeReadAspect<Product> {
 ## Configuration
 
 Compile-time configuration lives in `src/main/resources/springforge.yml` of the **consuming**
-project. It is read by the annotation processor, not by Spring at runtime.
+project. It is read by the annotation processor, not by Spring at runtime, except for
+[`counts.lock`](#settings-of-the-running-application).
 
 ```yml
 repository:
@@ -1611,6 +1661,17 @@ Per-entity `packageName` attributes are appended to these as a sub-package.
 Each key can also be passed as a compiler option, which wins over the file:
 `-Aspringforge.controller.generate=false`. The exceptions are `packages.map` and `repository.interfaces`,
 which only fit in a file. `-Aspringforge.config=<path>` reads another file instead.
+
+### Settings of the running application
+
+| Key | Default | Effect |
+|---|---|---|
+| `counts.lock.enabled` | if there is one `LockProvider` | `false` recounts [stored counts](#stored-counts) without a lock, `true` stops the start if there is no `LockProvider` |
+| `counts.lock.atMostFor` | `10m` | How long a lock is held if its instance dies; longer than any recount takes |
+| `counts.lock.atLeastFor` | `10s` | How long a lock is held at least |
+
+These are read when the application starts, so a Spring property wins over the file and may differ per environment:
+`springforge.counts.lock.at-most-for=30m` in `application.properties`. A compiler option has no effect on them.
 
 ### Packages that follow the entities
 

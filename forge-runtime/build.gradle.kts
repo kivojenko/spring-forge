@@ -90,6 +90,9 @@ dependencies {
     // For HasToPredicate, used only by applications with filters: they bring the QueryDSL they generate with
     compileOnly("io.github.openfeign.querydsl:querydsl-core:7.1")
 
+    // Only for applications that use ShedLock themselves: they bring its lock provider
+    compileOnly("net.javacrumbs.shedlock:shedlock-core:7.12.0")
+
     // For Javadoc links
     compileOnly(project(":forge-annotations"))
 }

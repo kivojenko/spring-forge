@@ -1,0 +1,4 @@
+counts:
+  lock:
+    atMostFor: 7m
+    atLeastFor: 3s

@@ -6,6 +6,7 @@ import com.kivojenko.spring.forge.jpa.contract.persistence.SharedValues;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.PersistenceContext;
+import org.hibernate.Hibernate;
 import org.hibernate.Session;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
@@ -164,6 +165,7 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
       throw new EntityNotFoundException();
     }
     setId(entity, id);
+    keepCounts(entity, id);
     resolveSharedValues(entity);
     var tree = tree();
     var placement = tree == null ? null : tree.place(entity, entityManager.find(getEntityClass(), id));
@@ -308,6 +310,15 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
       tree.apply(placement, saved);
     }
     return saved;
+  }
+
+  /** A body has no {@link CountOf} numbers, which must not reset the stored ones. */
+  private void keepCounts(E entity, ID id) {
+    var fields = StoredCounts.fieldsOf(getEntityClass());
+    if (!fields.isEmpty()) {
+      var stored = Hibernate.unproxy(entityManager.find(getEntityClass(), id));
+      fields.forEach(field -> ReflectionUtils.setField(field, entity, ReflectionUtils.getField(field, stored)));
+    }
   }
 
   private static Object valueOf(Map<String, Object> fields, Field field) {
