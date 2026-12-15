@@ -1,7 +1,6 @@
 package com.kivojenko.spring.forge.jpa.generator;
 
 
-import com.kivojenko.spring.forge.jpa.contract.HasToPredicate;
 import com.kivojenko.spring.forge.jpa.model.base.JpaEntityModel;
 import com.squareup.javapoet.FieldSpec;
 import com.squareup.javapoet.JavaFile;
@@ -38,7 +37,7 @@ public class FilterGenerator {
     public static TypeSpec generate(JpaEntityModel model) {
         var builder = TypeSpec
                 .classBuilder(model.getFilterName())
-                .addSuperinterface(HasToPredicate.class)
+                .addSuperinterface(HAS_TO_PREDICATE)
                 .addModifiers(Modifier.PUBLIC)
                 .addAnnotation(GETTER)
                 .addAnnotation(SETTER)

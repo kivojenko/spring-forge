@@ -10,8 +10,8 @@ Spring Forge is a compile-time code generation toolkit for Spring Boot applicati
 #### Module Breakdown
 - `forge-annotations`: Contains all public annotations used to trigger code generation.
 - `forge-config`: Handles compile-time configuration via `springforge.yml` or processing options.
-- `forge-processor`: The main `javax.annotation.processing.Processor` implementation. It scans for annotations and orchestrates the generation.
-- `forge-runtime`: Provides the base classes (`ForgeService`, `ForgeController`) and the generator logic (`ControllerGenerator`, `ServiceGenerator`, etc.). Generated code extends these base classes.
+- `forge-processor`: The main `javax.annotation.processing.Processor` implementation. It scans for annotations, models the entities and generates the code (`ControllerGenerator`, `ServiceGenerator`, etc.).
+- `forge-runtime`: Provides the base classes (`ForgeService`, `ForgeController`) that generated code extends. The only module an application ships.
 - `forge-bom`: Bill of Materials for managing versions of Spring Forge modules.
 - `forge-example`: A sample project demonstrating integration and usage.
 

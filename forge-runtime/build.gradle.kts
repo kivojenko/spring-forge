@@ -39,7 +39,7 @@ publishing {
 
             pom {
                 name.set("forge-runtime")
-                description.set("Spring Forge generation runtime support")
+                description.set("Spring Forge base classes for generated code")
                 url.set("https://github.com/kivojenko/spring-forge")
 
                 licenses {
@@ -74,30 +74,21 @@ signing {
 }
 
 
+// Only what generated code extends and calls: anything the code generator needs belongs to forge-processor
 dependencies {
-    implementation(project(":forge-annotations"))
-    implementation(project(":forge-config"))
-
-    implementation("com.squareup:javapoet:1.13.0")
+    implementation("org.springframework.boot:spring-boot-starter-aspectj")
 
     compileOnly("org.springframework:spring-web")
     compileOnly("com.fasterxml.jackson.core:jackson-databind")
     compileOnly("org.springframework.data:spring-data-jpa")
     compileOnly("org.hibernate.orm:hibernate-core")
-    implementation("org.springframework.boot:spring-boot-starter-aspectj")
 
     compileOnly("jakarta.validation:jakarta.validation-api")
     compileOnly("jakarta.persistence:jakarta.persistence-api")
 
-    implementation("io.github.openfeign.querydsl:querydsl-core:7.1")
-    implementation("io.github.openfeign.querydsl:querydsl-jpa:7.1")
-    annotationProcessor("io.github.openfeign.querydsl:querydsl-apt:7.1")
+    // For HasToPredicate, used only by applications with filters: they bring the QueryDSL they generate with
+    compileOnly("io.github.openfeign.querydsl:querydsl-core:7.1")
 
-    annotationProcessor("jakarta.persistence:jakarta.persistence-api")
-    annotationProcessor("jakarta.annotation:jakarta.annotation-api")
-
-    compileOnly("org.projectlombok:lombok")
-    annotationProcessor("org.projectlombok:lombok")
-
-    testImplementation("com.google.testing.compile:compile-testing:0.23.0")
+    // For Javadoc links
+    compileOnly(project(":forge-annotations"))
 }

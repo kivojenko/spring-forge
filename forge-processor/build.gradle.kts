@@ -39,7 +39,7 @@ publishing {
 
             pom {
                 name.set("forge-processor")
-                description.set("Spring Forge processor")
+                description.set("Spring Forge annotation processor and code generator")
                 url.set("https://github.com/kivojenko/spring-forge")
 
                 licenses {
@@ -77,8 +77,14 @@ signing {
 dependencies {
     implementation(project(":forge-config"))
     implementation(project(":forge-annotations"))
-    implementation(project(":forge-runtime"))
 
     implementation("com.squareup:javapoet:1.13.0")
     implementation("jakarta.persistence:jakarta.persistence-api")
+
+    compileOnly("jakarta.annotation:jakarta.annotation-api")
+    compileOnly("org.jspecify:jspecify")
+
+    // Also read from the entities (@Builder, @NoArgsConstructor): consumers have it on their processor path
+    compileOnly("org.projectlombok:lombok")
+    annotationProcessor("org.projectlombok:lombok")
 }

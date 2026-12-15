@@ -1,10 +1,5 @@
 package com.kivojenko.spring.forge.jpa.utils;
 
-import com.kivojenko.spring.forge.jpa.contract.ForgeAbstractController;
-import com.kivojenko.spring.forge.jpa.contract.ForgeReadOnlyController;
-import com.kivojenko.spring.forge.jpa.contract.ForgeController;
-import com.kivojenko.spring.forge.jpa.contract.ForgeService;
-import com.kivojenko.spring.forge.jpa.contract.HasNameRepository;
 import com.squareup.javapoet.ClassName;
 import com.squareup.javapoet.TypeName;
 
@@ -22,6 +17,9 @@ import java.util.Set;
 
 public interface ClassNameUtils {
   String BIND_ANNOTATION = "org.springframework.web.bind.annotation";
+
+  /** Base types of the generated classes, in forge-runtime: named only, so that the processor does not need it. */
+  String FORGE_CONTRACT = "com.kivojenko.spring.forge.jpa.contract";
 
   ClassName GET_MAPPING = ClassName.get(BIND_ANNOTATION, "GetMapping");
   ClassName POST_MAPPING = ClassName.get(BIND_ANNOTATION, "PostMapping");
@@ -65,12 +63,13 @@ public interface ClassNameUtils {
   ClassName JPA_REPOSITORY = ClassName.get("org.springframework.data.jpa.repository", "JpaRepository");
   ClassName SERVICE = ClassName.get("org.springframework.stereotype", "Service");
 
-  ClassName FORGE_ABSTRACT_CONTROLLER = ClassName.get(ForgeAbstractController.class);
-  ClassName FORGE_CONTROLLER = ClassName.get(ForgeController.class);
+  ClassName FORGE_ABSTRACT_CONTROLLER = ClassName.get(FORGE_CONTRACT, "ForgeAbstractController");
+  ClassName FORGE_CONTROLLER = ClassName.get(FORGE_CONTRACT, "ForgeController");
   ClassName PRE_AUTHORIZE = ClassName.get("org.springframework.security.access.prepost", "PreAuthorize");
-  ClassName FORGE_READ_ONLY_CONTROLLER = ClassName.get(ForgeReadOnlyController.class);
-  ClassName FORGE_SERVICE = ClassName.get(ForgeService.class);
-  ClassName HAS_NAME_REPOSITORY = ClassName.get(HasNameRepository.class);
+  ClassName FORGE_READ_ONLY_CONTROLLER = ClassName.get(FORGE_CONTRACT, "ForgeReadOnlyController");
+  ClassName FORGE_SERVICE = ClassName.get(FORGE_CONTRACT, "ForgeService");
+  ClassName HAS_TO_PREDICATE = ClassName.get(FORGE_CONTRACT, "HasToPredicate");
+  ClassName HAS_NAME_REPOSITORY = ClassName.get(FORGE_CONTRACT, "HasNameRepository");
 
   ClassName GETTER = ClassName.get("lombok", "Getter");
   ClassName SETTER = ClassName.get("lombok", "Setter");
@@ -92,7 +91,7 @@ public interface ClassNameUtils {
   ClassName ITERABLE = ClassName.get(Iterable.class);
   ClassName SET = ClassName.get(Set.class);
   ClassName HASH_SET = ClassName.get(HashSet.class);
-  ClassName ITERABLE_MATCH_MODES = ClassName.get(com.kivojenko.spring.forge.jpa.contract.IterableMatchModes.class);
+  ClassName ITERABLE_MATCH_MODES = ClassName.get(FORGE_CONTRACT, "IterableMatchModes");
   ClassName LIST = ClassName.get(List.class);
   ClassName ARRAY_LIST = ClassName.get(ArrayList.class);
   ClassName STRING = ClassName.get(String.class);

@@ -111,9 +111,12 @@ The three modules land on three *different* configurations, because they play th
 
 | Module | Configuration | Why |
 |---|---|---|
-| `forge-annotations` | `compileOnly` / `provided` | `SOURCE` retention — needed to compile, never at runtime |
+| `forge-annotations` | `compileOnly` / `provided` | `CLASS` retention — needed to compile, never at runtime |
 | `forge-runtime` | `implementation` | Generated classes extend `ForgeService` / `ForgeController` |
 | `forge-processor` | `annotationProcessor` | Runs during `javac`, not part of your app |
+
+`forge-runtime` does not bring QueryDSL: an application with filters declares the version it generates its
+`Q` classes with, as in the [complete build file](#a-complete-build-file).
 
 #### Gradle (Kotlin DSL)
 
@@ -1605,8 +1608,8 @@ stays thin and readable.
 |---|---|
 | [`forge-annotations`](forge-annotations) | The public annotation API — `compileOnly` for consumers |
 | [`forge-config`](forge-config) | Compile-time `springforge.yml` loading |
-| [`forge-processor`](forge-processor) | The `javax.annotation.processing.Processor` entry point |
-| [`forge-runtime`](forge-runtime) | Base classes for generated code, plus the generators and models |
+| [`forge-processor`](forge-processor) | The annotation processor: entity models and code generators |
+| [`forge-runtime`](forge-runtime) | Base classes for generated code — the only module an application ships |
 | [`forge-bom`](forge-bom) | Bill of materials |
 | [`forge-example`](forge-example) | Runnable sample app and the integration test suite |
 

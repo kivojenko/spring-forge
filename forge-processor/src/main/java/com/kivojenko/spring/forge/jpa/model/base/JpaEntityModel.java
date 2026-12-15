@@ -10,7 +10,6 @@ import com.kivojenko.spring.forge.jpa.model.CollectionKeyPath;
 import com.kivojenko.spring.forge.jpa.model.GetOrCreateModel;
 import com.kivojenko.spring.forge.jpa.model.relation.EndpointRelation;
 import com.kivojenko.spring.forge.jpa.utils.StringUtils;
-import com.querydsl.core.BooleanBuilder;
 import com.squareup.javapoet.ClassName;
 import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.MethodSpec;
@@ -44,6 +43,7 @@ import static com.kivojenko.spring.forge.jpa.generator.FilterGenerator.ENTITY_VA
 import static com.kivojenko.spring.forge.jpa.model.base.JpaEntityPackageNames.resolvePackageNames;
 import static com.kivojenko.spring.forge.jpa.model.base.JpaEntityRequirements.resolveRequirements;
 import static com.kivojenko.spring.forge.jpa.model.base.JpaId.resolveId;
+import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.BOOLEAN_BUILDER;
 import static com.kivojenko.spring.forge.jpa.utils.ClassNameUtils.BOOLEAN_TYPES;
 import static com.kivojenko.spring.forge.jpa.utils.StringUtils.pluralize;
 import static java.beans.Introspector.decapitalize;
@@ -652,11 +652,11 @@ public final class JpaEntityModel {
     public MethodSpec toPredicateMethod() {
         var builder = MethodSpec
                 .methodBuilder("toPredicate")
-                .addJavadoc("Converts the filter criteria into a QueryDSL {@link $T}.\n", BooleanBuilder.class)
+                .addJavadoc("Converts the filter criteria into a QueryDSL {@link $T}.\n", BOOLEAN_BUILDER)
                 .addJavadoc("@return the predicate representing the filter criteria\n")
                 .addModifiers(Modifier.PUBLIC)
-                .returns(BooleanBuilder.class)
-                .addStatement("var $L = new $T()", BUILDER_VAR_NAME, BooleanBuilder.class)
+                .returns(BOOLEAN_BUILDER)
+                .addStatement("var $L = new $T()", BUILDER_VAR_NAME, BOOLEAN_BUILDER)
                 .addStatement(
                         "var $L = $T.$L",
                         ENTITY_VAR_NAME,
@@ -696,7 +696,7 @@ public final class JpaEntityModel {
             }
 
             var sink = familyBuilderName(family);
-            builder.addStatement("var $L = new $T()", sink, BooleanBuilder.class);
+            builder.addStatement("var $L = new $T()", sink, BOOLEAN_BUILDER);
             if (mode == FamilyMatchMode.EXISTS) {
                 addFamilyPresence(builder, sink, members);
             }
@@ -721,7 +721,7 @@ public final class JpaEntityModel {
 
             builder.beginControlFlow("if ($L != null && !$L.isBlank())", searchParamName, searchParamName);
             var searchSink = "__" + searchParamName + "Builder";
-            builder.addStatement("var $L = new $T()", searchSink, BooleanBuilder.class);
+            builder.addStatement("var $L = new $T()", searchSink, BOOLEAN_BUILDER);
             for (int i = 0; i < searchFieldList.size(); i++) {
                 var sf = searchFieldList.get(i);
                 sf.addSearchPredicate(
@@ -826,7 +826,7 @@ public final class JpaEntityModel {
         var expr = "__" + param + "Expr";
 
         builder.beginControlFlow("if ($L != null)", param);
-        builder.addStatement("var $L = new $T()", expr, BooleanBuilder.class);
+        builder.addStatement("var $L = new $T()", expr, BOOLEAN_BUILDER);
         builder.beginControlFlow("if ($L)", param);
         for (var member : group) {
             builder.addStatement("$L.or(entity.$L.isTrue())", expr, member.getTargetFieldName());
@@ -859,7 +859,7 @@ public final class JpaEntityModel {
         var value = field.multiValueVar();
 
         builder.beginControlFlow("if ($L != null && !$L.isEmpty())", values, values);
-        builder.addStatement("var $L = new $T()", valueSink, BooleanBuilder.class);
+        builder.addStatement("var $L = new $T()", valueSink, BOOLEAN_BUILDER);
         builder.beginControlFlow("for (var $L : $L)", value, values);
         builder.beginControlFlow("if ($L == null || $L.isBlank())", value, value);
         builder.addStatement("continue");
