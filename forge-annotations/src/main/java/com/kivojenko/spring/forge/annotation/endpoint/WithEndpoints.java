@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Configures generation of multiple endpoints for a collection association field.
  */
 @Target(ElementType.FIELD)
-@Retention(RetentionPolicy.SOURCE)
+@Retention(RetentionPolicy.CLASS)
 public @interface WithEndpoints {
   /**
    * The custom path for the endpoints.

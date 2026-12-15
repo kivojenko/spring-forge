@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Indicates that the annotated method should be exposed as a GET endpoint.
  */
 @Target({ElementType.METHOD, ElementType.TYPE})
-@Retention(RetentionPolicy.SOURCE)
+@Retention(RetentionPolicy.CLASS)
 public @interface WithGetEndpoint {
   /**
    * The custom path for the GET endpoint.

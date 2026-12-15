@@ -5,7 +5,6 @@ import static com.google.testing.compile.Compiler.javac;
 
 import com.google.testing.compile.Compilation;
 import com.google.testing.compile.JavaFileObjects;
-import com.kivojenko.spring.forge.jpa.factory.JpaEntityModelFactory;
 import com.kivojenko.spring.forge.processor.ForgeProcessor;
 import org.junit.jupiter.api.Test;
 
@@ -62,8 +61,6 @@ class GetOrCreateCollectionKeyErrorTest {
           public Owner() {}
         }
         """.formatted(annotation);
-    // Models are cached statically per compilation; each test compiles anew
-    JpaEntityModelFactory.clear();
     return javac()
         .withProcessors(new ForgeProcessor())
         .compile(

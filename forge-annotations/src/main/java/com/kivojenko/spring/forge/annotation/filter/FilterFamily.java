@@ -24,7 +24,7 @@ import java.lang.annotation.Target;
  * @see FilterField#family()
  */
 @Target(ElementType.TYPE)
-@Retention(RetentionPolicy.SOURCE)
+@Retention(RetentionPolicy.CLASS)
 @Repeatable(FilterFamilies.class)
 public @interface FilterFamily {
   /**

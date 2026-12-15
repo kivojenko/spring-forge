@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Container annotation for repeatable {@link FilterField} annotations.
  */
 @Target(ElementType.FIELD)
-@Retention(RetentionPolicy.SOURCE)
+@Retention(RetentionPolicy.CLASS)
 public @interface FilterFields {
   FilterField[] value();
 }

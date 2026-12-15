@@ -18,7 +18,7 @@ import java.lang.annotation.Target;
  */
 @Repeatable(GetOrCreates.class)
 @Target(ElementType.TYPE)
-@Retention(RetentionPolicy.SOURCE)
+@Retention(RetentionPolicy.CLASS)
 public @interface GetOrCreate {
     /**
      * The custom path for the "get or create" endpoint.

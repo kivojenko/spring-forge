@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Container annotation for repeatable {@link GetOrCreate} annotations.
  */
 @Target(ElementType.TYPE)
-@Retention(RetentionPolicy.SOURCE)
+@Retention(RetentionPolicy.CLASS)
 public @interface GetOrCreates {
     GetOrCreate[] value();
 }

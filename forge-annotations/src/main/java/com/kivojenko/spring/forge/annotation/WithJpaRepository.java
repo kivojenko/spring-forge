@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Triggers the generation of a Spring Data JPA repository for the annotated entity.
  */
 @Target(ElementType.TYPE)
-@Retention(RetentionPolicy.SOURCE)
+@Retention(RetentionPolicy.CLASS)
 public @interface WithJpaRepository {
     /**
      * The package name where the generated repository should be placed.

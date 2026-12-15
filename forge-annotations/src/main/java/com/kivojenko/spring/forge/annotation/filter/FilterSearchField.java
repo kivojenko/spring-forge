@@ -13,7 +13,7 @@ import java.lang.annotation.Target;
  * that matches against any of the fields annotated with {@code @FilterSearchField} using their configured match mode.
  */
 @Target(ElementType.FIELD)
-@Retention(RetentionPolicy.SOURCE)
+@Retention(RetentionPolicy.CLASS)
 @Repeatable(FilterSearchFields.class)
 public @interface FilterSearchField {
   /**

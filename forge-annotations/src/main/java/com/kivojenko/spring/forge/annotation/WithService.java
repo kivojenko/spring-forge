@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Triggers the generation of a service class and JPA repository for the annotated entity.
  */
 @Target(ElementType.TYPE)
-@Retention(RetentionPolicy.SOURCE)
+@Retention(RetentionPolicy.CLASS)
 public @interface WithService {
     /**
      * The package name where the generated service should be placed.

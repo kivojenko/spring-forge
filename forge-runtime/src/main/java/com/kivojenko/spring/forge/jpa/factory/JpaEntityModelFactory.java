@@ -48,7 +48,10 @@ public final class JpaEntityModelFactory {
         return CACHE.computeIfAbsent(entity, e -> new JpaEntityModel(env, e));
     }
 
+    /** Drops everything kept from the current compilation: models and both environments. */
     public static void clear() {
         CACHE.clear();
+        env = null;
+        roundEnv = null;
     }
 }

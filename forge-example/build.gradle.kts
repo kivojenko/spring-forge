@@ -48,6 +48,7 @@ dependencies {
     // Compile-time error checks run the processor directly
     testImplementation(project(":forge-processor"))
     testImplementation(project(":forge-annotations"))
+    testImplementation("org.projectlombok:lombok")
     testImplementation("com.google.testing.compile:compile-testing:0.23.0")
 }
 

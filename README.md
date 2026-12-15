@@ -1488,8 +1488,51 @@ getAll:
 | `controller.package` | entity's package | Base package for generated controllers |
 | `filter.package` | entity's package | Base package for generated filters |
 | `getAll.page.size` | `Integer.MAX_VALUE` | `@PageableDefault` size on `GET /{path}` |
+| `controller.generate` | `true` | `false` leaves controllers to another module, see [below](#controllers-in-another-module) |
+| `controller.fromDependencies` | `false` | `true` generates the controllers that dependencies left out |
 
 Per-entity `packageName` attributes are appended to these as a sub-package.
+
+Each key can also be passed as a compiler option, which wins over the file:
+`-Aspringforge.controller.generate=false`.
+
+### Controllers in another module
+
+When several applications share one entity module (say, an API and a background worker), the REST
+controllers should exist only in the API. Turn them off where the entities are:
+
+```yml
+# domain/src/main/resources/springforge.yml
+repository:
+  package: com.example.repository
+service:
+  package: com.example.service
+controller:
+  package: com.example.controller
+  generate: false
+```
+
+and on in the module that serves them:
+
+```yml
+# api/src/main/resources/springforge.yml
+repository:
+  package: com.example.repository
+service:
+  package: com.example.service
+controller:
+  package: com.example.controller
+  fromDependencies: true
+```
+
+`domain` still gets its repositories, services and filters. `api` gets the controllers, and hand-written
+controllers there can extend them. A module that sets neither key, like the worker, gets no controllers.
+
+- `api` needs the processor and `forge-annotations`, like any module using Spring Forge.
+- Use the same `repository`, `service` and `filter` packages in both files: they are how `api` finds the
+  classes generated in `domain`. The build fails with an explanation if a service is not there.
+- `controller.*` and `getAll.page.size` settings are read from the module that generates the controllers.
+- Only modules compiled with `generate: false` are picked up.
 
 ---
 

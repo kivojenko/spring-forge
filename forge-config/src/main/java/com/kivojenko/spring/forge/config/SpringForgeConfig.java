@@ -9,7 +9,10 @@ import javax.tools.Diagnostic;
 import javax.tools.StandardLocation;
 import java.io.FileInputStream;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Collectors;
 
 /**
  * Configuration for Spring Forge, loaded from {@code springforge.yml} or processing options.
@@ -43,7 +46,43 @@ public final class SpringForgeConfig {
 
   public static boolean allowSlashes = false;
 
+  /**
+   * Whether controllers are generated in the module of their entities. If {@code false}, the module only records which
+   * controllers it left out.
+   */
+  public static boolean generateControllers = true;
+
+  /**
+   * Whether to generate the controllers left out of the modules on the classpath.
+   */
+  public static boolean controllersFromDependencies = false;
+
+  private static final String OPTION_PREFIX = "springforge.";
+
+  private static final List<String> OPTION_KEYS = List.of(
+      "repository.package",
+      "service.package",
+      "controller.package",
+      "filter.package",
+      "page.size",
+      "getAll.page.size",
+      "controller.allowSlashes",
+      "allowSlashes",
+      "controller.generate",
+      "controller.fromDependencies"
+  );
+
   private static Map<String, Object> yaml = null;
+  private static Map<String, String> options = Map.of();
+
+  /**
+   * The compiler options ({@code -Aspringforge.<key>=<value>}) that can set or override a configuration key.
+   *
+   * @return the names of the supported options
+   */
+  public static Set<String> supportedOptions() {
+    return OPTION_KEYS.stream().map(OPTION_PREFIX::concat).collect(Collectors.toUnmodifiableSet());
+  }
 
   /**
    * Indicates whether the configuration has been loaded.
@@ -60,31 +99,28 @@ public final class SpringForgeConfig {
    * @param env the processing environment
    */
   public static void load(ProcessingEnvironment env) {
+    options = env.getOptions();
     yaml = loadYaml(env);
 
-    repositoryPackage = stringFromYaml("repository.package");
-    servicePackage = stringFromYaml("service.package");
-    controllerPackage = stringFromYaml("controller.package");
-    filterPackage = stringFromYaml("filter.package");
+    repositoryPackage = stringFromConfig("repository.package");
+    servicePackage = stringFromConfig("service.package");
+    controllerPackage = stringFromConfig("controller.package");
+    filterPackage = stringFromConfig("filter.package");
 
-    var newPageSize = stringFromYaml("page.size");
-    if (newPageSize != null) {
-      pageSize = Integer.parseInt(newPageSize);
-    }
-    var newGetAllPageSize = stringFromYaml("getAll.page.size");
-    if (newGetAllPageSize != null) {
-      getAllPageSize = Integer.parseInt(newGetAllPageSize);
-    }
-    var newAllowSlashes = stringFromYaml("controller.allowSlashes");
+    // Every setting is assigned, so that none is left over from a previous compilation in the same JVM
+    pageSize = intFromConfig("page.size", 20);
+    getAllPageSize = intFromConfig("getAll.page.size", Integer.MAX_VALUE);
+    generateControllers = booleanFromConfig("controller.generate", true);
+    controllersFromDependencies = booleanFromConfig("controller.fromDependencies", false);
+
+    var newAllowSlashes = stringFromConfig("controller.allowSlashes");
     if (newAllowSlashes == null) {
-      newAllowSlashes = stringFromYaml("controller.allow-slashes");
+      newAllowSlashes = stringFromConfig("controller.allow-slashes");
     }
     if (newAllowSlashes == null) {
-      newAllowSlashes = stringFromYaml("allowSlashes");
+      newAllowSlashes = stringFromConfig("allowSlashes");
     }
-    if (newAllowSlashes != null) {
-      allowSlashes = Boolean.parseBoolean(newAllowSlashes);
-    }
+    allowSlashes = Boolean.parseBoolean(newAllowSlashes);
   }
 
   /**
@@ -111,7 +147,21 @@ public final class SpringForgeConfig {
     }
   }
 
-  private static String stringFromYaml(String path) {
+  private static int intFromConfig(String path, int defaultValue) {
+    var value = stringFromConfig(path);
+    return value == null ? defaultValue : Integer.parseInt(value);
+  }
+
+  private static boolean booleanFromConfig(String path, boolean defaultValue) {
+    var value = stringFromConfig(path);
+    return value == null ? defaultValue : Boolean.parseBoolean(value);
+  }
+
+  private static String stringFromConfig(String path) {
+    var option = options.get(OPTION_PREFIX + path);
+    if (option != null) {
+      return option;
+    }
     Object value = fromYaml(path);
     if (value == null) {
       return null;

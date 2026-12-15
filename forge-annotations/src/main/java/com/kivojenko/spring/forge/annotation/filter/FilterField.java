@@ -10,7 +10,7 @@ import java.lang.annotation.Target;
  * Indicates that the annotated field should be used as a filter field.
  */
 @Target(ElementType.FIELD)
-@Retention(RetentionPolicy.SOURCE)
+@Retention(RetentionPolicy.CLASS)
 @Repeatable(FilterFields.class)
 public @interface FilterField {
   /**

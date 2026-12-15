@@ -9,7 +9,7 @@ import java.lang.annotation.Target;
  * Triggers the generation of a Spring REST controller and JPA repository for the annotated entity.
  */
 @Target(ElementType.TYPE)
-@Retention(RetentionPolicy.SOURCE)
+@Retention(RetentionPolicy.CLASS)
 public @interface WithRestController {
     /**
      * The base path for the generated controller.
