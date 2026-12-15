@@ -1438,6 +1438,38 @@ spring:
         parent_links: false
 ```
 
+### Shared values
+
+Some entities are values that many others refer to, such as a translation stored once per text. Say how one is reused in
+a bean, and every field holding it points at the stored row:
+
+```java
+@Component
+@RequiredArgsConstructor
+public class PhraseResolver implements SharedValueResolver<Phrase> {
+  private final PhraseForgeRepository repository;
+
+  @Override
+  public Phrase resolve(Phrase value) {
+    return repository.findById(value.getText()).orElseGet(() -> repository.save(value));
+  }
+}
+```
+
+Without it, a cascading `{"title": {"text": "Hello"}}` inserts a second `Hello` on create, and on update overwrites the
+stored one with the few fields that were sent.
+
+- **When** — on every `persist` and `merge`, like [parent links](#parent-links), and before `fixParameters` and
+  `fixPatch`.
+- **Which** — `@ManyToOne` and owning `@OneToOne` fields of exactly that type, on the saved entity and everything saved
+  along with it, embeddables included. The field need not cascade.
+- **Not** — collections of shared values, values that are already managed, and saving a shared value itself.
+- Returning `null` clears the field. Queries in the resolver do not flush the entity being saved.
+- `PATCH` accepts an id that is not stored yet for these types and leaves it to the resolver.
+
+The bean has to be a class, not a lambda, and needs Spring Boot's auto-configuration. Two requests creating the same new
+value at once can still collide.
+
 ### Trees
 
 Put `@ForgeTree` (from `forge-runtime`) on the parent and, if there is one, on the children of an entity that points at

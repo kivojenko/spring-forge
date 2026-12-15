@@ -2,9 +2,11 @@ package com.kivojenko.spring.forge.jpa.contract;
 
 import com.fasterxml.jackson.databind.JavaType;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.kivojenko.spring.forge.jpa.contract.persistence.SharedValues;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.PersistenceContext;
+import org.hibernate.Session;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -46,6 +48,17 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
 
   @PersistenceContext
   protected EntityManager entityManager;
+
+  // Optional: absent without Spring Boot's auto-configuration
+  @Autowired(required = false)
+  private SharedValues sharedValues;
+
+  /** Done on every save anyway; here so that fixParameters and fixPatch already see the stored values. */
+  private void resolveSharedValues(E entity) {
+    if (sharedValues != null) {
+      sharedValues.resolve(entityManager.unwrap(Session.class), entity);
+    }
+  }
 
   /**
    * Fixes or transforms the given entity before it is saved.
@@ -122,6 +135,7 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
    */
   @Transactional
   public E create(E entity) {
+    resolveSharedValues(entity);
     var tree = tree();
     var placement = tree == null ? null : tree.place(entity, null);
     entity = fixParameters(entity);
@@ -150,6 +164,7 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
       throw new EntityNotFoundException();
     }
     setId(entity, id);
+    resolveSharedValues(entity);
     var tree = tree();
     var placement = tree == null ? null : tree.place(entity, entityManager.find(getEntityClass(), id));
     entity = fixParameters(entity);
@@ -230,7 +245,9 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
 
       // Associations given by id ({"category": {"id": 8}}, "tags": [{"id": 1}]) point at existing rows:
       // load those instead of deserialising detached copies that carry nothing but the id.
-      var association = references.associationTarget(clazz, name, field);
+      // Values with a SharedValueResolver are left to it, as it may create what is not stored yet.
+      var shared = sharedValues != null && sharedValues.handles(field.getType());
+      var association = shared ? null : references.associationTarget(clazz, name, field);
       if (association != null) {
         if (Collection.class.isAssignableFrom(field.getType())) {
           var resolved = references.resolveMany(association, entry.getValue());
@@ -254,7 +271,9 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
       // Deserialize into the field's generic type so collection elements and nested
       // objects become real entities (Set<ProductImage>), not raw LinkedHashMaps.
       JavaType javaType = objectMapper().getTypeFactory().constructType(field.getGenericType());
-      Object value = objectMapper().convertValue(entry.getValue(), javaType);
+      Object value = shared && field.getType().isInstance(entry.getValue())
+          ? entry.getValue()
+          : objectMapper().convertValue(entry.getValue(), javaType);
 
       if (current instanceof Collection<?> && value instanceof Collection<?>) {
         // Mutate the managed collection in place (never replace the instance, which would
@@ -276,6 +295,8 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
         ReflectionUtils.setField(field, entity, value);
       }
     }
+
+    resolveSharedValues(entity);
 
     var moves = treeParent != null || treeChildren != null;
     var placement = moves

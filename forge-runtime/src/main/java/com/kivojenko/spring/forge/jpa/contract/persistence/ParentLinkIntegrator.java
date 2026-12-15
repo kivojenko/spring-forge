@@ -28,7 +28,7 @@ public final class ParentLinkIntegrator implements Integrator {
     if ("false".equalsIgnoreCase(String.valueOf(sessionFactory.getProperties().get(ENABLED)))) {
       return;
     }
-    var listener = new Listener(new ParentLinker(sessionFactory::getMetamodel));
+    var listener = new Listener(new ParentLinker());
     var listeners = sessionFactory.getEventEngine().getListenerRegistry();
     listeners.prependListeners(EventType.PERSIST, listener);
     listeners.prependListeners(EventType.MERGE, listener);
@@ -38,7 +38,7 @@ public final class ParentLinkIntegrator implements Integrator {
   private record Listener(ParentLinker linker) implements PersistEventListener, MergeEventListener {
     @Override
     public void onPersist(PersistEvent event) {
-      linker.link(event.getObject());
+      linker.link(event.getFactory().getMetamodel(), event.getObject());
     }
 
     @Override
@@ -46,7 +46,7 @@ public final class ParentLinkIntegrator implements Integrator {
 
     @Override
     public void onMerge(MergeEvent event) {
-      linker.link(event.getOriginal());
+      linker.link(event.getFactory().getMetamodel(), event.getOriginal());
     }
 
     @Override
