@@ -68,6 +68,11 @@ publishing {
     }
 }
 
+// Its only dependency gets its version from the Spring Boot of the application
+tasks.withType<GenerateModuleMetadata>().configureEach {
+    suppressedValidationErrors.add("dependencies-without-versions")
+}
+
 signing {
     useGpgCmd()
     sign(publishing.publications["mavenJava"])
@@ -91,7 +96,7 @@ dependencies {
     compileOnly("io.github.openfeign.querydsl:querydsl-core:7.1")
 
     // Only for applications that use ShedLock themselves: they bring its lock provider
-    compileOnly("net.javacrumbs.shedlock:shedlock-core:7.12.0")
+    compileOnly("net.javacrumbs.shedlock:shedlock-core")
 
     // For Javadoc links
     compileOnly(project(":forge-annotations"))
