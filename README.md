@@ -1397,8 +1397,46 @@ Override these on a hand-written service that extends the generated one:
 | `<T> List<T> readAssociation(ID id, String attribute, Class<?> view)` | a collection endpoint that has a view [loads its graph](#fetching-what-a-view-writes) |
 
 `fixPatch` receives the *managed* instance with changes already applied — adjust it in place
-(back-references, de-duplicated values); returning a different instance would discard the merged
+(e.g. de-duplicated values); returning a different instance would discard the merged
 collections.
+
+### Parent links
+
+The foreign key of a `mappedBy` association is written from the child's reference to its parent, which Jackson and
+Lombok builders leave empty. With `forge-runtime` on the classpath, Hibernate fills it in before saving, so this needs
+no setter or `@PrePersist` that calls `bed.setGarden(this)`:
+
+```java
+@Entity
+@WithRestController
+public class Garden {
+  @OneToMany(mappedBy = "garden", cascade = CascadeType.ALL, orphanRemoval = true)
+  private List<GardenBed> beds = new ArrayList<>();
+}
+```
+
+```http
+POST /gardens
+{"name": "Kitchen", "beds": [{"name": "A", "plants": [{"name": "Basil"}]}]}
+```
+
+- **When** — on every `persist` and `merge`: the generated endpoints, and your own `repository.save(…)` and
+  `entityManager.persist(…)`. A child added to an already managed parent that is then only flushed, without a save, is
+  not covered.
+- **Which** — `@OneToMany(mappedBy)` and `@OneToOne(mappedBy)` children, including `@MapsId` ones and those inside an
+  `@Embedded`, at every level that cascades `PERSIST` or `MERGE`. Children without such a cascade are not saved
+  through the parent and are left alone.
+- **Cost** — no queries: lazy associations that were not read are skipped.
+
+It applies to every entity of the application. To turn it off:
+
+```yaml
+spring:
+  jpa:
+    properties:
+      forge:
+        parent_links: false
+```
 
 ### `ForgePersistenceAspect`
 
