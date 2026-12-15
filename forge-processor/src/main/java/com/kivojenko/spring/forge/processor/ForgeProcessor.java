@@ -25,6 +25,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.stream.Stream;
 
 
 /**
@@ -38,6 +39,7 @@ public final class ForgeProcessor extends AbstractProcessor {
   private static final String FORGE_ANNOTATIONS = "com.kivojenko.spring.forge.annotation.*";
 
   private boolean dependencyControllersAdded;
+  private boolean repositoryInterfacesChecked;
 
   /**
    * Starts every compilation from its own configuration and an empty model cache: both are static, and the JVM may be
@@ -79,6 +81,7 @@ public final class ForgeProcessor extends AbstractProcessor {
 
   private void generateForEntities(Set<? extends TypeElement> annotations, RoundEnvironment roundEnv) {
     if (annotations.isEmpty()) return;
+    checkRepositoryInterfaces();
 
     JpaEntityModelFactory.setRoundEnv(roundEnv);
     var annotationTypes = Set.of(
@@ -112,6 +115,21 @@ public final class ForgeProcessor extends AbstractProcessor {
     } else {
       addControllerIndex(annotatedEntities);
     }
+  }
+
+  /** A mistyped name in the configuration would otherwise only show as a missing repository method. */
+  private void checkRepositoryInterfaces() {
+    if (repositoryInterfacesChecked) return;
+    repositoryInterfacesChecked = true;
+
+    SpringForgeConfig.repositoryInterfaces.forEach((type, interfaces) -> Stream
+        .concat(Stream.of(type), interfaces.stream())
+        .filter(name -> !alreadyExists(name))
+        .forEach(name -> LoggingUtils.error(
+            processingEnv,
+            null,
+            "repository.interfaces in springforge.yml: " + name + " is not on the classpath"
+        )));
   }
 
   private boolean isCompiledHere(JpaEntityModel model) {

@@ -1488,13 +1488,55 @@ getAll:
 | `controller.package` | entity's package | Base package for generated controllers |
 | `filter.package` | entity's package | Base package for generated filters |
 | `getAll.page.size` | `Integer.MAX_VALUE` | `@PageableDefault` size on `GET /{path}` |
+| `packages.from`, `packages.map` | — | Sub-packages that follow the entity's package, see [below](#packages-that-follow-the-entities) |
+| `repository.interfaces` | — | Interfaces for the repositories of all entities of a type, see [below](#repository-interfaces-by-entity-type) |
 | `controller.generate` | `true` | `false` leaves controllers to another module, see [below](#controllers-in-another-module) |
 | `controller.fromDependencies` | `false` | `true` generates the controllers that dependencies left out |
 
 Per-entity `packageName` attributes are appended to these as a sub-package.
 
 Each key can also be passed as a compiler option, which wins over the file:
-`-Aspringforge.controller.generate=false`.
+`-Aspringforge.controller.generate=false`. The exceptions are `packages.map` and `repository.interfaces`,
+which only fit in a file. `-Aspringforge.config=<path>` reads another file instead.
+
+### Packages that follow the entities
+
+Instead of repeating `packageName` on every entity, let the generated classes follow the entity's package:
+
+```yml
+repository:
+  package: com.example.repository
+packages:
+  from: com.example.model
+  map:
+    organism: species
+    product: product
+    product.size: product.measure
+```
+
+| Entity in | Repository in | Why |
+|---|---|---|
+| `com.example.model.brand` | `com.example.repository.brand` | its own path below `from` |
+| `com.example.model.organism.taxon` | `com.example.repository.species` | a mapping covers everything below it |
+| `com.example.model.product.media` | `com.example.repository.product` | mapping a package to itself flattens it |
+| `com.example.model.product.size` | `com.example.repository.product.measure` | the longest mapping wins |
+| `com.example.model` or outside it | `com.example.repository` | nothing to follow |
+
+The same goes for services, controllers and filters. A `packageName` on the entity still wins.
+
+### Repository interfaces by entity type
+
+`@WithJpaRepository(interfaces = …)` makes the entity depend on the repository package. A rule does not:
+
+```yml
+repository:
+  interfaces:
+    com.example.model.HasCode: com.example.repository.WithCode
+    com.example.model.Dated: [com.example.repository.WithPeriod, com.example.repository.WithYear]
+```
+
+Every generated repository of an entity that is a `HasCode`, directly or through a superclass, extends
+`WithCode<Entity>`. Interfaces named on the entity are kept. A name that is not on the classpath fails the build.
 
 ### Controllers in another module
 
@@ -1529,7 +1571,7 @@ controller:
 controllers there can extend them. A module that sets neither key, like the worker, gets no controllers.
 
 - `api` needs the processor and `forge-annotations`, like any module using Spring Forge.
-- Use the same `repository`, `service` and `filter` packages in both files: they are how `api` finds the
+- Use the same `repository`, `service` and `filter` packages, and the same `packages` rules, in both files: they are how `api` finds the
   classes generated in `domain`. The build fails with an explanation if a service is not there.
 - `controller.*` and `getAll.page.size` settings are read from the module that generates the controllers.
 - Only modules compiled with `generate: false` are picked up.

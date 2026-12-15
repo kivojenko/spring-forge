@@ -7,6 +7,8 @@ import com.kivojenko.spring.forge.config.SpringForgeConfig;
 
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.TypeElement;
+import java.util.Comparator;
+import java.util.Map;
 import java.util.Optional;
 
 /**
@@ -36,6 +38,9 @@ public record JpaEntityPackageNames(
      */
     public static JpaEntityPackageNames resolvePackageNames(TypeElement entity, ProcessingEnvironment e) {
         var packageName = resolvePackageName(entity);
+        if (packageName.isBlank()) {
+            packageName = configuredSubPackage(e.getElementUtils().getPackageOf(entity).getQualifiedName().toString());
+        }
 
         var repositoryPackage = resolvePackageName(entity, SpringForgeConfig.repositoryPackage, e);
         var servicePackage = resolvePackageName(entity, SpringForgeConfig.servicePackage, e);
@@ -76,6 +81,24 @@ public record JpaEntityPackageNames(
         }
 
         return "";
+    }
+
+    /**
+     * The sub-package {@code packages} in {@code springforge.yml} gives to the entities of a package: the target of
+     * the longest mapping that covers it, else its own path below {@code packages.from}.
+     */
+    private static String configuredSubPackage(String entityPackage) {
+        var root = SpringForgeConfig.packagesFrom;
+        if (root == null || root.isBlank() || !entityPackage.startsWith(root + ".")) return "";
+
+        var subPackage = entityPackage.substring(root.length() + 1);
+        return SpringForgeConfig.packageMappings
+                .entrySet()
+                .stream()
+                .filter(mapping -> (subPackage + ".").startsWith(mapping.getKey() + "."))
+                .max(Comparator.comparingInt(mapping -> mapping.getKey().length()))
+                .map(Map.Entry::getValue)
+                .orElse(subPackage);
     }
 
     private static String resolvePackageName(TypeElement entity, String defaultPackageName, ProcessingEnvironment env) {

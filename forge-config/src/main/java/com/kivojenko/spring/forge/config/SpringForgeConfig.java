@@ -8,11 +8,14 @@ import javax.annotation.processing.ProcessingEnvironment;
 import javax.tools.Diagnostic;
 import javax.tools.StandardLocation;
 import java.io.FileInputStream;
+import java.io.IOException;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 
 /**
  * Configuration for Spring Forge, loaded from {@code springforge.yml} or processing options.
@@ -57,7 +60,24 @@ public final class SpringForgeConfig {
    */
   public static boolean controllersFromDependencies = false;
 
+  /**
+   * The package whose sub-packages the generated classes follow, or {@code null} if they do not.
+   */
+  public static String packagesFrom;
+
+  /**
+   * Sub-packages of {@link #packagesFrom} mapped to the sub-package their generated classes go to.
+   */
+  public static Map<String, String> packageMappings = Map.of();
+
+  /**
+   * Interfaces added to the repositories of all entities of a type: the type's name to the interfaces' names.
+   */
+  public static Map<String, List<String>> repositoryInterfaces = Map.of();
+
   private static final String OPTION_PREFIX = "springforge.";
+
+  private static final String CONFIG_FILE_OPTION = OPTION_PREFIX + "config";
 
   private static final List<String> OPTION_KEYS = List.of(
       "repository.package",
@@ -69,7 +89,8 @@ public final class SpringForgeConfig {
       "controller.allowSlashes",
       "allowSlashes",
       "controller.generate",
-      "controller.fromDependencies"
+      "controller.fromDependencies",
+      "packages.from"
   );
 
   private static Map<String, Object> yaml = null;
@@ -81,7 +102,9 @@ public final class SpringForgeConfig {
    * @return the names of the supported options
    */
   public static Set<String> supportedOptions() {
-    return OPTION_KEYS.stream().map(OPTION_PREFIX::concat).collect(Collectors.toUnmodifiableSet());
+    return Stream
+        .concat(Stream.of(CONFIG_FILE_OPTION), OPTION_KEYS.stream().map(OPTION_PREFIX::concat))
+        .collect(Collectors.toUnmodifiableSet());
   }
 
   /**
@@ -113,6 +136,11 @@ public final class SpringForgeConfig {
     generateControllers = booleanFromConfig("controller.generate", true);
     controllersFromDependencies = booleanFromConfig("controller.fromDependencies", false);
 
+    packagesFrom = stringFromConfig("packages.from");
+    packageMappings = new LinkedHashMap<>();
+    listsFromYaml("packages.map").forEach((from, to) -> packageMappings.put(from, to.getFirst()));
+    repositoryInterfaces = listsFromYaml("repository.interfaces");
+
     var newAllowSlashes = stringFromConfig("controller.allowSlashes");
     if (newAllowSlashes == null) {
       newAllowSlashes = stringFromConfig("controller.allow-slashes");
@@ -124,13 +152,22 @@ public final class SpringForgeConfig {
   }
 
   /**
-   * Loads the YAML configuration from the project resources.
+   * Loads the YAML configuration from the file named by {@code -Aspringforge.config}, else from the project resources.
    *
    * @param env the processing environment
    * @return a map representing the YAML content, or an empty map if not found
    */
   @SneakyThrows
   private static Map<String, Object> loadYaml(ProcessingEnvironment env) {
+    var configFile = env.getOptions().get(CONFIG_FILE_OPTION);
+    if (configFile != null) {
+      try (var content = new FileInputStream(configFile)) {
+        return new Yaml().load(content);
+      } catch (IOException e) {
+        env.getMessager().printMessage(Diagnostic.Kind.ERROR, "Failed to read " + configFile + ": " + e.getMessage());
+        return Map.of();
+      }
+    }
     try {
       var r = env.getFiler().getResource(StandardLocation.CLASS_OUTPUT, "", "doesntmatter").toUri();
       var projectRoot = Path.of(r).getParent().getParent().getParent().getParent().getParent();
@@ -145,6 +182,18 @@ public final class SpringForgeConfig {
 
       return Map.of();
     }
+  }
+
+  /** A map whose values are either one string or a list of them; its keys may contain dots. */
+  private static Map<String, List<String>> listsFromYaml(String path) {
+    var result = new LinkedHashMap<String, List<String>>();
+    if (fromYaml(path) instanceof Map<?, ?> map) {
+      map.forEach((key, value) -> {
+        var values = value instanceof List<?> list ? list : value == null ? List.of() : List.of(value);
+        if (!values.isEmpty()) result.put(key.toString(), values.stream().map(Object::toString).toList());
+      });
+    }
+    return result;
   }
 
   private static int intFromConfig(String path, int defaultValue) {

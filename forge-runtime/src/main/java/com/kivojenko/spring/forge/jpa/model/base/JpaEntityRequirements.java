@@ -11,7 +11,9 @@ import com.squareup.javapoet.ClassName;
 import com.squareup.javapoet.ParameterizedTypeName;
 import com.squareup.javapoet.TypeName;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Objects;
 import javax.annotation.processing.ProcessingEnvironment;
 import javax.lang.model.element.TypeElement;
 import javax.lang.model.type.DeclaredType;
@@ -136,12 +138,34 @@ public record JpaEntityRequirements(
     }
 
     private static List<TypeName> resolveRepositoryInterfaces(TypeElement entity, WithJpaRepository repositoryAnnotation, ProcessingEnvironment env) {
-        if (repositoryAnnotation == null) {
-            return List.of();
-        }
-        List<TypeName> result = new ArrayList<>();
         var entityTypeName = TypeName.get(entity.asType());
+        var result = new LinkedHashSet<TypeName>();
+        if (repositoryAnnotation != null) {
+            result.addAll(annotatedRepositoryInterfaces(repositoryAnnotation, entityTypeName, env));
+        }
+        result.addAll(configuredRepositoryInterfaces(entity, entityTypeName, env));
+        return List.copyOf(result);
+    }
 
+    /** The interfaces {@code repository.interfaces} in {@code springforge.yml} gives to entities of this type. */
+    private static List<TypeName> configuredRepositoryInterfaces(TypeElement entity, TypeName entityTypeName, ProcessingEnvironment env) {
+        var elements = env.getElementUtils();
+        var types = env.getTypeUtils();
+        var result = new ArrayList<TypeName>();
+        SpringForgeConfig.repositoryInterfaces.forEach((typeName, interfaceNames) -> {
+            var type = elements.getTypeElement(typeName);
+            if (type == null || !types.isAssignable(types.erasure(entity.asType()), types.erasure(type.asType()))) return;
+            interfaceNames
+                    .stream()
+                    .map(elements::getTypeElement)
+                    .filter(Objects::nonNull) // reported by the processor
+                    .forEach(repositoryInterface -> result.add(parameterizeIfGeneric(types.erasure(repositoryInterface.asType()), entityTypeName)));
+        });
+        return result;
+    }
+
+    private static List<TypeName> annotatedRepositoryInterfaces(WithJpaRepository repositoryAnnotation, TypeName entityTypeName, ProcessingEnvironment env) {
+        List<TypeName> result = new ArrayList<>();
         try {
             for (Class<?> clazz : repositoryAnnotation.interfaces()) {
                 var typeElement = env.getElementUtils().getTypeElement(clazz.getCanonicalName());
