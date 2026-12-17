@@ -2,6 +2,7 @@
 
 All release notes have been moved to separate files in the `docs/releases` directory.
 
+ - [Version 0.1.38 (2026-12-16)](docs/releases/v0.1.38.md)
  - [Version 0.1.37 (2026-12-15)](docs/releases/v0.1.37.md)
  - [Version 0.1.36 (2026-12-04)](docs/releases/v0.1.36.md)
  - [Version 0.1.35 (2026-12-04)](docs/releases/v0.1.35.md)

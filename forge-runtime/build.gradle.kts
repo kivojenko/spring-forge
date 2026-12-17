@@ -12,6 +12,15 @@ java {
     withJavadocJar()
 }
 
+// A library: the plain jar is the artifact, without the classifier the Spring Boot plugin gives it
+tasks.bootJar {
+    enabled = false
+}
+
+tasks.jar {
+    archiveClassifier.set("")
+}
+
 tasks.withType<Javadoc>().configureEach {
     (options as StandardJavadocDocletOptions).addStringOption("Xdoclint:none", "-quiet")
 }

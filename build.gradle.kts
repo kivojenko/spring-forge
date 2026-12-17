@@ -24,7 +24,7 @@ plugins {
 
 allprojects {
     group = "com.kivojenko.spring.forge"
-    version = "0.1.37"
+    version = "0.1.38"
 
     repositories {
         mavenCentral()
