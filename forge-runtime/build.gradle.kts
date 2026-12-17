@@ -84,6 +84,7 @@ dependencies {
     implementation("org.springframework.boot:spring-boot-starter-aspectj")
 
     compileOnly("org.springframework:spring-web")
+    compileOnly("org.springframework:spring-webmvc")
     compileOnly("com.fasterxml.jackson.core:jackson-databind")
     compileOnly("tools.jackson.core:jackson-databind")
     compileOnly("org.springframework.data:spring-data-jpa")

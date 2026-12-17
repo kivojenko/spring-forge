@@ -1624,11 +1624,70 @@ public class ProductReadLogger extends ForgeReadAspect<Product> {
 
 ---
 
+### Jobs
+
+`@ForgeJob` (from `forge-runtime`) runs a method on a schedule, in one instance of the application at a time, and can
+give it a `POST` endpoint. It takes the place of `@Scheduled` and `@SchedulerLock` on the method, and of a controller
+that only calls it:
+
+```java
+@Service
+@ForgeJobGroup("stock")
+public class StockJob {
+
+  @ForgeJob(cron = "0 0 2 * * *")
+  public void refreshPrices() { … }                  // POST /jobs/stock/refreshPrices
+
+  @ForgeJob(cron = "0 0 3 1 * *", path = "recount", background = true, lockAtMostFor = "24h")
+  public void recountEverything() { … }              // POST /jobs/stock/recount
+}                                                    // POST /jobs/stock runs both
+```
+
+```yml
+jobs:
+  path: /jobs
+  lock:
+    atMostFor: 10m               # the lock is free again after this if its instance dies
+    atLeastFor: 0s
+    name: "{class}_{method}"
+```
+
+- `cron` — as in `@Scheduled`, or `"-"` for a job that runs only when asked to. Schedules need `@EnableScheduling`.
+- `path` — below `jobs.path` and the path of the group. In a `@ForgeJobGroup` it is the name of the method by default;
+  elsewhere a job without one has no endpoint. **No job has an endpoint until `jobs.path` is set.**
+- `background` — answers `202 Accepted` at once. Otherwise the answer comes when the job is done: `200 OK`, or the error
+  it ended with.
+- `name` — what the log calls it, by default the words of the method: `Refresh prices`.
+- `lockName`, `lockAtMostFor` — for one job; placeholders work in both.
+
+> [!IMPORTANT]
+> Forge does not decide who may start a job. Protect `jobs.path` in your `SecurityFilterChain`.
+
+The lock is taken if the application has a ShedLock `LockProvider` bean, and covers requests and direct calls too. A
+call finding it held does nothing. It is taken before the method's transaction starts and released after it ends. Calls
+from within the same bean skip it.
+
+A `JobWrapper` bean runs around every job, for example to mark its log lines:
+
+```java
+@Bean
+JobWrapper jobMarker() {
+  return (name, work) -> {
+    try (var marker = MDC.putCloseable("job", name)) {
+      work.run();
+    }
+  };
+}
+```
+
+From code, `forgeJobs.run("stock/recount")` starts a job and `forgeJobs.run("stock")` a group, whose jobs run in the
+order of their schedules.
+
 ## Configuration
 
 Compile-time configuration lives in `src/main/resources/springforge.yml` of the **consuming**
 project. It is read by the annotation processor, not by Spring at runtime, except for
-[`counts.lock`](#settings-of-the-running-application).
+[`counts` and `jobs`](#settings-of-the-running-application).
 
 ```yml
 repository:
@@ -1669,6 +1728,10 @@ which only fit in a file. `-Aspringforge.config=<path>` reads another file inste
 | `counts.lock.enabled` | if there is one `LockProvider` | `false` recounts [stored counts](#stored-counts) without a lock, `true` stops the start if there is no `LockProvider` |
 | `counts.lock.atMostFor` | `10m` | How long a lock is held if its instance dies; longer than any recount takes |
 | `counts.lock.atLeastFor` | `10s` | How long a lock is held at least |
+| `jobs.path` | — | Serves the endpoints of [jobs](#jobs) below this path; without it there are none |
+| `jobs.lock.enabled` | if there is one `LockProvider` | As `counts.lock.enabled`, for jobs |
+| `jobs.lock.atMostFor`, `jobs.lock.atLeastFor` | `10m`, `0s` | As for counts; a job may have its own `lockAtMostFor` |
+| `jobs.lock.name` | `{class}_{method}` | What the locks are called |
 
 These are read when the application starts, so a Spring property wins over the file and may differ per environment:
 `springforge.counts.lock.at-most-for=30m` in `application.properties`. A compiler option has no effect on them.

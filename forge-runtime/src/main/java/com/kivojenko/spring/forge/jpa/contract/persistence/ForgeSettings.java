@@ -20,13 +20,13 @@ import java.util.Optional;
  *
  * <p>Modules may each bring a {@code springforge.yml}: the first one on the classpath having a setting decides it.
  */
-final class ForgeSettings {
+public final class ForgeSettings {
   private static final String FILE = "springforge.yml";
 
   private final Binder properties;
   private final Binder file;
 
-  ForgeSettings(Environment environment, ClassLoader classLoader) {
+  public ForgeSettings(Environment environment, ClassLoader classLoader) {
     properties = Binder.get(environment);
     file = new Binder(
         ConfigurationPropertySources.from(load(classLoader)),
@@ -35,7 +35,7 @@ final class ForgeSettings {
   }
 
   /** @param key in lower case with dashes, e.g. {@code counts.lock.at-most-for}, which also finds {@code atMostFor} */
-  <T> Optional<T> get(String key, Class<T> type) {
+  public <T> Optional<T> get(String key, Class<T> type) {
     var property = properties.bind("springforge." + key, type);
     return Optional.ofNullable(property.orElseGet(() -> file.bind(key, type).orElse(null)));
   }
