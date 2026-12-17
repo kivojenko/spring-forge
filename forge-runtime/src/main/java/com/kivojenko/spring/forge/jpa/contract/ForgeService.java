@@ -22,6 +22,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Abstract base class for generated services.
@@ -53,6 +54,8 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
   // Optional: absent without Spring Boot's auto-configuration
   @Autowired(required = false)
   private SharedValues sharedValues;
+
+  private final Map<Class<?>, HiddenFields> hiddenFields = new ConcurrentHashMap<>();
 
   /** Done on every save anyway; here so that fixParameters and fixPatch already see the stored values. */
   private void resolveSharedValues(E entity) {
@@ -154,6 +157,10 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
   /**
    * Updates an existing entity.
    *
+   * <p>Fields the API does not return or does not accept, such as {@code @JsonIgnore} ones and write-only
+   * associations, keep what is stored unless {@code entity} has a value for them. {@link #fixParameters(Object)}
+   * already sees it. To clear a write-only one, use {@link #patch(Object, Map)}.
+   *
    * @param id     the ID of the entity to update
    * @param entity the entity with updated data
    * @return the saved entity
@@ -166,6 +173,7 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
     }
     setId(entity, id);
     keepCounts(entity, id);
+    keepHidden(entity, id);
     resolveSharedValues(entity);
     var tree = tree();
     var placement = tree == null ? null : tree.place(entity, entityManager.find(getEntityClass(), id));
@@ -318,6 +326,16 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
     if (!fields.isEmpty()) {
       var stored = Hibernate.unproxy(entityManager.find(getEntityClass(), id));
       fields.forEach(field -> ReflectionUtils.setField(field, entity, ReflectionUtils.getField(field, stored)));
+    }
+  }
+
+  /** A body leaves out what its sender was never shown, which must not clear it. */
+  private void keepHidden(E entity, ID id) {
+    var type = Hibernate.getClass(entity);
+    var hidden = hiddenFields.computeIfAbsent(
+        type, t -> HiddenFields.of(t, entityManager.getMetamodel().managedType(t), objectMapper()));
+    if (!hidden.fields().isEmpty()) {
+      hidden.keep(Hibernate.unproxy(entity), Hibernate.unproxy(entityManager.find(getEntityClass(), id)));
     }
   }
 

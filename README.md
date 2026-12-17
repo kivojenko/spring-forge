@@ -685,6 +685,26 @@ With `makeAbstract = true`, the generated methods carry the rules into your subc
 overrides an endpoint method or adds new ones, put `@PreAuthorize` on them yourself.
 The service layer is not annotated, so hand-written code calling the service is not checked.
 
+### PUT semantics
+
+`PUT` replaces the entity with the body, so a field left out is cleared. Fields the API hides are the exception, as the
+sender cannot know of them: those it does not return, such as write-only ones, and those it does not accept, such as
+`@JsonIgnore` and read-only ones. They keep what is stored, which makes it safe to send back what a `GET` returned:
+
+```java
+@JsonProperty(access = JsonProperty.Access.WRITE_ONLY)
+@ManyToOne(optional = false)
+private Sender sender;        // kept, unless the body names another one
+
+@JsonIgnore
+@OneToMany(mappedBy = "sender", cascade = CascadeType.ALL, orphanRemoval = true)
+private Set<Parcel> parcels;  // kept, and not deleted
+```
+
+`null`, an empty collection and the field's default value count as left out. To clear a write-only field, use `PATCH`.
+This covers the fields of the entity itself, not those of children sent along with it. What a `@JsonView` hides is
+cleared as before.
+
 ### PATCH semantics
 
 `PATCH` takes a partial JSON object and merges it into the managed entity:
