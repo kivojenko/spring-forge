@@ -29,9 +29,12 @@ public class StoredCountsAutoConfiguration {
       ObjectProvider<PlatformTransactionManager> transactionManager,
       ObjectProvider<ScheduledAnnotationBeanPostProcessor> scheduling,
       Environment environment,
+      ResourceLoader loader,
       CountLock lock
   ) {
-    return new StoredCounts(entityManagerFactory, transactionManager, scheduling, environment, lock);
+    var scheduled = new ForgeSettings(environment, loader.getClassLoader()).get("counts.enabled", Boolean.class);
+    return new StoredCounts(entityManagerFactory, transactionManager, scheduling, environment, lock,
+        scheduled.orElse(true));
   }
 
   @Configuration(proxyBeanMethods = false)

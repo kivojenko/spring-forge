@@ -46,6 +46,7 @@ public final class StoredCounts implements SmartInitializingSingleton, Schedulin
   private final ObjectProvider<ScheduledAnnotationBeanPostProcessor> scheduling;
   private final Environment environment;
   private final CountLock lock;
+  private final boolean scheduled;
 
   private EntityManager entityManager;
   private List<Count> counts = List.of();
@@ -57,11 +58,27 @@ public final class StoredCounts implements SmartInitializingSingleton, Schedulin
       Environment environment,
       CountLock lock
   ) {
+    this(entityManagerFactory, transactionManager, scheduling, environment, lock, true);
+  }
+
+  /**
+   * @param scheduled whether this instance recounts on the {@code cron}s ({@code counts.enabled}); else only when
+   *                  asked, as by {@link #recountAll}
+   */
+  public StoredCounts(
+      ObjectProvider<EntityManagerFactory> entityManagerFactory,
+      ObjectProvider<PlatformTransactionManager> transactionManager,
+      ObjectProvider<ScheduledAnnotationBeanPostProcessor> scheduling,
+      Environment environment,
+      CountLock lock,
+      boolean scheduled
+  ) {
     this.entityManagerFactory = entityManagerFactory;
     this.transactionManager = transactionManager;
     this.scheduling = scheduling;
     this.environment = environment;
     this.lock = lock;
+    this.scheduled = scheduled;
   }
 
   /** Recounts every {@link CountOf} column of the application. */
@@ -138,8 +155,11 @@ public final class StoredCounts implements SmartInitializingSingleton, Schedulin
     entityManager = SharedEntityManagerCreator.createSharedEntityManager(factory);
     // Parsed once here, so that a wrong path fails the start and not the first night
     inTransaction(em -> found.forEach(count -> em.createQuery(count.changed(), Object[].class)));
-    found.stream().filter(Count::isScheduled).forEach(this::checkLockName);
     counts = List.copyOf(found);
+    if (!scheduled) {
+      return;
+    }
+    found.stream().filter(Count::isScheduled).forEach(this::checkLockName);
     if (scheduling.stream().findAny().isEmpty() && found.stream().anyMatch(Count::isScheduled)) {
       log.warn("@CountOf columns are not recounted: the application has no @EnableScheduling");
     }
@@ -159,6 +179,9 @@ public final class StoredCounts implements SmartInitializingSingleton, Schedulin
   /** Counts sharing a cron run one after another; one that fails does not stop the rest. */
   @Override
   public void configureTasks(ScheduledTaskRegistrar registrar) {
+    if (!scheduled) {
+      return;
+    }
     Map<String, List<Count>> byCron = new LinkedHashMap<>();
     counts.stream().filter(Count::isScheduled)
         .forEach(count -> byCron.computeIfAbsent(count.cron(), cron -> new ArrayList<>()).add(count));

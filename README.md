@@ -1552,6 +1552,9 @@ private int numberOfProducts;
 Each recount is one query per column, and only numbers that changed are written. The schedule needs
 `@EnableScheduling`.
 
+An instance that should leave recounting to others, like a web instance beside workers, sets `counts.enabled:
+false`, or `SPRINGFORGE_COUNTS_ENABLED=false` in its environment.
+
 **Several instances.** If the application has a [ShedLock](https://github.com/lukas-krecan/ShedLock) `LockProvider`
 bean, one instance at a time recounts each column. Without one every instance does, which is harmless but repeats the
 query. The settings for all counts are in `springforge.yml`:
@@ -1746,6 +1749,7 @@ which only fit in a file. `-Aspringforge.config=<path>` reads another file inste
 
 | Key | Default | Effect |
 |---|---|---|
+| `counts.enabled` | `true` | `false`: this instance never recounts [stored counts](#stored-counts) on their `cron`s, only through the `StoredCounts` bean, e.g. a web instance when workers recount |
 | `counts.lock.enabled` | if there is one `LockProvider` | `false` recounts [stored counts](#stored-counts) without a lock, `true` stops the start if there is no `LockProvider` |
 | `counts.lock.atMostFor` | `10m` | How long a lock is held if its instance dies; longer than any recount takes |
 | `counts.lock.atLeastFor` | `10s` | How long a lock is held at least |
