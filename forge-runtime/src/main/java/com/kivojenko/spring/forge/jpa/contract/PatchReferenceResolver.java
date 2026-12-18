@@ -1,6 +1,5 @@
 package com.kivojenko.spring.forge.jpa.contract;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.OneToOne;
 import jakarta.persistence.metamodel.Attribute;
@@ -33,11 +32,11 @@ import java.util.Map;
  */
 final class PatchReferenceResolver {
   private final EntityManager entityManager;
-  private final ObjectMapper objectMapper;
+  private final ForgeJson json;
 
-  PatchReferenceResolver(EntityManager entityManager, ObjectMapper objectMapper) {
+  PatchReferenceResolver(EntityManager entityManager, ForgeJson json) {
     this.entityManager = entityManager;
-    this.objectMapper = objectMapper;
+    this.json = json;
   }
 
   /**
@@ -72,7 +71,7 @@ final class PatchReferenceResolver {
       return null;
     }
     var resolved = resolveById(target, raw);
-    return resolved != null ? resolved : objectMapper.convertValue(raw, field.getType());
+    return resolved != null ? resolved : json.convert(raw, field.getType());
   }
 
   /** Resolves every element of a to-many association; {@code null} becomes an empty list. */
@@ -87,7 +86,7 @@ final class PatchReferenceResolver {
         continue;
       }
       var resolved = resolveById(target, element);
-      result.add(resolved != null ? resolved : objectMapper.convertValue(element, target.getJavaType()));
+      result.add(resolved != null ? resolved : json.convert(element, target.getJavaType()));
     }
     return result;
   }
@@ -112,7 +111,7 @@ final class PatchReferenceResolver {
 
     Object typedId;
     try {
-      typedId = objectMapper.convertValue(id, idAttribute.getJavaType());
+      typedId = json.convert(id, idAttribute.getJavaType());
     } catch (IllegalArgumentException e) {
       throw new ResponseStatusException(
           HttpStatus.BAD_REQUEST, "Invalid " + target.getName() + " " + idAttribute.getName() + ": " + id, e);

@@ -1,7 +1,5 @@
 package com.kivojenko.spring.forge.jpa.contract;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.introspect.BeanPropertyDefinition;
 import jakarta.persistence.metamodel.ManagedType;
 import jakarta.persistence.metamodel.SingularAttribute;
 import org.springframework.util.ReflectionUtils;
@@ -28,19 +26,9 @@ import java.util.Set;
  */
 record HiddenFields(List<Field> fields, Set<Field> unsettable, Constructor<?> constructor) {
 
-  static HiddenFields of(Class<?> type, ManagedType<?> managed, ObjectMapper mapper) {
-    var writing = mapper.getSerializationConfig();
-    var written = writing.introspect(writing.constructType(type));
-    var returned = names(
-        written.findProperties().stream().filter(HiddenFields::isWritten).toList(),
-        writing.getDefaultPropertyIgnorals(type, written.getClassInfo()).findIgnoredForSerialization()
-    );
-    var reading = mapper.getDeserializationConfig();
-    var read = reading.introspect(reading.constructType(type));
-    var accepted = names(
-        read.findProperties().stream().filter(property -> property.getMutator() != null).toList(),
-        reading.getDefaultPropertyIgnorals(type, read.getClassInfo()).findIgnoredForDeserialization()
-    );
+  static HiddenFields of(Class<?> type, ManagedType<?> managed, ForgeJson json) {
+    var returned = names(json.written(type));
+    var accepted = names(json.accepted(type));
 
     var fields = new ArrayList<Field>();
     var unsettable = new HashSet<Field>();
@@ -65,20 +53,13 @@ record HiddenFields(List<Field> fields, Set<Field> unsettable, Constructor<?> co
     return new HiddenFields(List.copyOf(fields), Set.copyOf(unsettable), constructor(type));
   }
 
-  private static boolean isWritten(BeanPropertyDefinition property) {
-    var reference = property.findReferenceType();
-    return property.getAccessor() != null && (reference == null || !reference.isBackReference());
-  }
-
   /** In lower case, as getters of fields like {@code eMail} and {@code isOpen} do not give the name back exactly. */
-  private static Set<String> names(List<BeanPropertyDefinition> properties, Set<String> ignored) {
+  private static Set<String> names(List<ForgeJson.Property> properties) {
     var names = new HashSet<String>();
     for (var property : properties) {
-      if (!ignored.contains(property.getName())) {
-        names.add(property.getName().toLowerCase(Locale.ROOT));
-        names.add(property.getInternalName().toLowerCase(Locale.ROOT));
-        names.add("is" + property.getInternalName().toLowerCase(Locale.ROOT));
-      }
+      names.add(property.name().toLowerCase(Locale.ROOT));
+      names.add(property.internalName().toLowerCase(Locale.ROOT));
+      names.add("is" + property.internalName().toLowerCase(Locale.ROOT));
     }
     return names;
   }

@@ -1,13 +1,12 @@
 package com.kivojenko.spring.forge.jpa.contract;
 
-import com.fasterxml.jackson.databind.JavaType;
-import com.fasterxml.jackson.databind.ObjectMapper;
 import com.kivojenko.spring.forge.jpa.contract.persistence.SharedValues;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.persistence.PersistenceContext;
 import org.hibernate.Hibernate;
 import org.hibernate.Session;
+import org.springframework.beans.factory.BeanFactory;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -36,16 +35,17 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
   @Autowired
   protected R repository;
 
-  // Optional: use the application's configured ObjectMapper when present, otherwise a
-  // self-constructed default. PATCH map->entity conversion needs no app-specific config.
+  // Jackson 2 or 3, whichever the application has; its own mapper when it has one (see ForgeJson)
   @Autowired(required = false)
-  protected ObjectMapper objectMapper;
+  private BeanFactory beanFactory;
 
-  private ObjectMapper objectMapper() {
-    if (objectMapper == null) {
-      objectMapper = new ObjectMapper().findAndRegisterModules();
+  private ForgeJson json;
+
+  private ForgeJson json() {
+    if (json == null) {
+      json = ForgeJson.of(beanFactory);
     }
-    return objectMapper;
+    return json;
   }
 
   @PersistenceContext
@@ -223,7 +223,7 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
     }
 
     Class<?> clazz = entity.getClass();
-    var references = new PatchReferenceResolver(entityManager, objectMapper());
+    var references = new PatchReferenceResolver(entityManager, json());
     var writable = writableProperties(clazz);
     var tree = EntityTree.of(clazz, entityManager, references);
     Field treeParent = null;
@@ -280,10 +280,9 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
 
       // Deserialize into the field's generic type so collection elements and nested
       // objects become real entities (Set<ProductImage>), not raw LinkedHashMaps.
-      JavaType javaType = objectMapper().getTypeFactory().constructType(field.getGenericType());
       Object value = shared && field.getType().isInstance(entry.getValue())
           ? entry.getValue()
-          : objectMapper().convertValue(entry.getValue(), javaType);
+          : json().convert(entry.getValue(), field.getGenericType());
 
       if (current instanceof Collection<?> && value instanceof Collection<?>) {
         // Mutate the managed collection in place (never replace the instance, which would
@@ -333,7 +332,7 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
   private void keepHidden(E entity, ID id) {
     var type = Hibernate.getClass(entity);
     var hidden = hiddenFields.computeIfAbsent(
-        type, t -> HiddenFields.of(t, entityManager.getMetamodel().managedType(t), objectMapper()));
+        type, t -> HiddenFields.of(t, entityManager.getMetamodel().managedType(t), json()));
     if (!hidden.fields().isEmpty()) {
       hidden.keep(Hibernate.unproxy(entity), Hibernate.unproxy(entityManager.find(getEntityClass(), id)));
     }
@@ -345,7 +344,7 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
 
   /** The tree this entity is part of, or {@code null} if it has no {@link ForgeTree} fields. */
   private EntityTree tree() {
-    return EntityTree.of(getEntityClass(), entityManager, new PatchReferenceResolver(entityManager, objectMapper()));
+    return EntityTree.of(getEntityClass(), entityManager, new PatchReferenceResolver(entityManager, json()));
   }
 
   /**
@@ -355,17 +354,10 @@ public abstract class ForgeService<E, ID, R extends JpaRepository<E, ID>> {
    * are included, since PATCH looks fields up by name.
    */
   private Set<String> writableProperties(Class<?> clazz) {
-    var config = objectMapper().getDeserializationConfig();
-    var description = config.introspect(config.constructType(clazz));
-    var ignored = config.getDefaultPropertyIgnorals(clazz, description.getClassInfo()).findIgnoredForDeserialization();
-
     var names = new HashSet<String>();
-    for (var property : description.findProperties()) {
-      if (property.getMutator() == null || ignored.contains(property.getName())) {
-        continue;
-      }
-      names.add(property.getName());
-      names.add(property.getInternalName());
+    for (var property : json().accepted(clazz)) {
+      names.add(property.name());
+      names.add(property.internalName());
     }
     return names;
   }

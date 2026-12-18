@@ -95,6 +95,7 @@ GET|POST         /authors/{id}/books         DELETE  /authors/{id}/books/{bookId
 | Java | 21+ |
 | Spring Boot | 4.0.x |
 | Required | `spring-boot-starter-data-jpa`, `spring-boot-starter-webmvc` (for controllers) |
+| Jackson | 2 or 3, whichever the application has (Jackson 2 when it has both); the application's own mapper when it has exactly one |
 | Required for `@FilterField` | QueryDSL (`querydsl-jpa` + `querydsl-apt`) and Lombok — generated filter DTOs use both |
 
 ### Using the BOM
