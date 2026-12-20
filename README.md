@@ -123,7 +123,7 @@ The three modules land on three *different* configurations, because they play th
 
 ```kotlin
 dependencies {
-    val forgeBom = platform("com.kivojenko.spring.forge:spring-forge-bom:0.1.38")
+    val forgeBom = platform("com.kivojenko.spring.forge:spring-forge-bom:0.1.39")
     implementation(forgeBom)
     compileOnly(forgeBom)
     annotationProcessor(forgeBom)
@@ -152,7 +152,7 @@ plugins {
 
 dependencyManagement {
     imports {
-        mavenBom("com.kivojenko.spring.forge:spring-forge-bom:0.1.38")
+        mavenBom("com.kivojenko.spring.forge:spring-forge-bom:0.1.39")
     }
 }
 
@@ -174,7 +174,7 @@ dependencies {
     <dependency>
       <groupId>com.kivojenko.spring.forge</groupId>
       <artifactId>spring-forge-bom</artifactId>
-      <version>0.1.38</version>
+      <version>0.1.39</version>
       <type>pom</type>
       <scope>import</scope>
     </dependency>
@@ -203,7 +203,7 @@ dependencies {
           <path>
             <groupId>com.kivojenko.spring.forge</groupId>
             <artifactId>forge-processor</artifactId>
-            <version>0.1.38</version>
+            <version>0.1.39</version>
           </path>
         </annotationProcessorPaths>
       </configuration>
@@ -244,7 +244,7 @@ repositories {
 
 dependencies {
     // --- Spring Forge, versions from the BOM ---
-    val forgeBom = platform("com.kivojenko.spring.forge:spring-forge-bom:0.1.38")
+    val forgeBom = platform("com.kivojenko.spring.forge:spring-forge-bom:0.1.39")
     implementation(forgeBom)
     compileOnly(forgeBom)
     annotationProcessor(forgeBom)
@@ -284,9 +284,9 @@ Perfectly fine — just pin each module yourself and keep the versions identical
 
 ```kotlin
 dependencies {
-    compileOnly("com.kivojenko.spring.forge:forge-annotations:0.1.38")
-    implementation("com.kivojenko.spring.forge:forge-runtime:0.1.38")
-    annotationProcessor("com.kivojenko.spring.forge:forge-processor:0.1.38")
+    compileOnly("com.kivojenko.spring.forge:forge-annotations:0.1.39")
+    implementation("com.kivojenko.spring.forge:forge-runtime:0.1.39")
+    annotationProcessor("com.kivojenko.spring.forge:forge-processor:0.1.39")
 }
 ```
 
