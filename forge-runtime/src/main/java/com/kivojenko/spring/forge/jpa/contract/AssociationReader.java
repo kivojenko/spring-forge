@@ -21,7 +21,9 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -46,6 +48,10 @@ import org.springframework.core.annotation.AnnotatedElementUtils;
  * </ul>
  * The entities found that way are the next level; one already seen is not loaded again, so a self-referencing
  * association such as {@code parent} is followed until it ends.
+ *
+ * <p>None of the queries says {@code distinct}. Their fetch joins repeat the entity they start from, but Hibernate
+ * already returns it once, while in SQL a {@code distinct} covers every selected column: over the hundreds of columns
+ * of a wide graph, PostgreSQL spends seconds planning the query, however few rows it reads.
  *
  * <p>Properties computed in a getter rather than backed by an association are not seen: whatever such a getter
  * reads has to be a visible property of its own.
@@ -85,12 +91,15 @@ public final class AssociationReader {
     }
 
     var target = plural.getElementType().getJavaType();
-    var hql = new StringBuilder("select distinct t from " + ownerType.getName() + " o join o." + attribute + " t");
+    var hql = new StringBuilder("select t from " + ownerType.getName() + " o join o." + attribute + " t");
     eagerJoins(hql, "t", "", metamodel.entity(target).getAttributes(), Set.of(target), new AtomicInteger());
-    var rows = (List<T>) em
+    var selected = (List<T>) em
         .createQuery(hql.append(" where o = :owner").toString(), target)
         .setParameter("owner", owner)
         .getResultList();
+    // Without a fetched collection Hibernate keeps repeats, such as a row listed twice in a join table.
+    var once = Collections.<T>newSetFromMap(new IdentityHashMap<>());
+    var rows = new ArrayList<>(selected.stream().filter(once::add).toList());
 
     var level = discover(rows);
     while (!level.isEmpty()) {
@@ -132,7 +141,7 @@ public final class AssociationReader {
   }
 
   private void run(EntityType<?> type, String joins, List<Object> entities) {
-    em.createQuery("select distinct x from " + type.getName() + " x" + joins + " where x in :entities")
+    em.createQuery("select x from " + type.getName() + " x" + joins + " where x in :entities")
         .setParameter("entities", entities)
         .getResultList();
   }
