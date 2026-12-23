@@ -374,7 +374,7 @@ Each one implies the layers below it, so you only ever annotate for the topmost 
 | `access` | `""` | Spring Security expression required for every endpoint — see [Access rules](#access-rules) |
 | `readAccess` | `""` | Expression for `GET`/`HEAD` endpoints; overrides `access` |
 | `writeAccess` | `""` | Expression for `POST`/`PUT`/`PATCH`/`DELETE` endpoints; overrides `access` |
-| `allowSlashes` | `false` | Allow slashes in default endpoints by id (e.g. `/{*id}`) |
+| `allowSlashes` | `false` | Allow slashes in default endpoints by id (e.g. `/{*id}`); `String` ids only; an id that itself starts with a slash needs `//` in the URL, which Spring Security refuses by default |
 | `view` | `Void.class` | Jackson JSON view (`@JsonView`) applied to controller and standard CRUD endpoints as default |
 | `listView` | `Void.class` | Jackson JSON view (`@JsonView`) applied to list endpoints (e.g. `/entities` / `findAll`) |
 | `detailView` | `Void.class` | Jackson JSON view (`@JsonView`) applied to detail endpoints (e.g. `/entities/{id}` / `getById`) |

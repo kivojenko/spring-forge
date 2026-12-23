@@ -31,6 +31,7 @@ import com.kivojenko.spring.forge.jpa.model.GetOrCreateModel;
 import com.kivojenko.spring.forge.jpa.model.base.JpaEntityModel;
 import com.kivojenko.spring.forge.jpa.model.relation.EndpointRelation;
 import com.squareup.javapoet.AnnotationSpec;
+import com.squareup.javapoet.ClassName;
 import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.JavaFile;
 import com.squareup.javapoet.MethodSpec;
@@ -291,7 +292,10 @@ public final class ControllerGenerator {
     var idName = model.getJpaId().name();
     var idType = model.getJpaId().type();
     var entityType = model.getEntityType();
-    var idPlaceholder = model.wantsAllowSlashes() ? "{*" + idName + "}" : "{" + idName + "}";
+    // Only text can contain slashes; "{*id}" would hand any other type a "/5" it cannot be converted from.
+    var allowSlashes = model.wantsAllowSlashes() && idType.equals(ClassName.get(String.class));
+    var idPlaceholder = allowSlashes ? "{*" + idName + "}" : "{" + idName + "}";
+    var idArgument = allowSlashes ? "idFromPath(" + idName + ")" : idName;
 
     // getById
     var getByIdBuilder = MethodSpec
@@ -301,7 +305,7 @@ public final class ControllerGenerator {
         .addAnnotation(Override.class)
         .returns(entityType)
         .addParameter(ParameterSpec.builder(idType, idName).addAnnotation(PATH_VARIABLE).build())
-        .addStatement("return service.getById($L)", idName);
+        .addStatement("return service.getById($L)", idArgument);
     if (model.getRequirements().effectiveDetailView() != null) {
       getByIdBuilder.addAnnotation(
           AnnotationSpec.builder(JSON_VIEW)
@@ -326,7 +330,7 @@ public final class ControllerGenerator {
             .addAnnotation(Override.class)
             .returns(TypeName.BOOLEAN)
             .addParameter(ParameterSpec.builder(idType, idName).addAnnotation(PATH_VARIABLE).build())
-            .addStatement("return service.exists($L)", idName)
+            .addStatement("return service.exists($L)", idArgument)
             .build()
     );
 
@@ -344,7 +348,7 @@ public final class ControllerGenerator {
         .returns(entityType)
         .addParameter(ParameterSpec.builder(idType, idName).addAnnotation(PATH_VARIABLE).build())
         .addParameter(ParameterSpec.builder(entityType, "entity").addAnnotation(VALID).addAnnotation(REQUEST_BODY).build())
-        .addStatement("return service.update($L, entity)", idName);
+        .addStatement("return service.update($L, entity)", idArgument);
     if (model.getRequirements().effectiveDetailView() != null) {
       updateBuilder.addAnnotation(
           AnnotationSpec.builder(JSON_VIEW)
@@ -363,7 +367,7 @@ public final class ControllerGenerator {
         .returns(entityType)
         .addParameter(ParameterSpec.builder(idType, idName).addAnnotation(PATH_VARIABLE).build())
         .addParameter(ParameterSpec.builder(ParameterizedTypeName.get(java.util.Map.class, String.class, Object.class), "fields").addAnnotation(REQUEST_BODY).build())
-        .addStatement("return service.patch($L, fields)", idName);
+        .addStatement("return service.patch($L, fields)", idArgument);
     if (model.getRequirements().effectiveDetailView() != null) {
       patchBuilder.addAnnotation(
           AnnotationSpec.builder(JSON_VIEW)
@@ -388,7 +392,7 @@ public final class ControllerGenerator {
             .addAnnotation(Override.class)
             .returns(TypeName.VOID)
             .addParameter(ParameterSpec.builder(idType, idName).addAnnotation(PATH_VARIABLE).build())
-            .addStatement("service.deleteById($L)", idName)
+            .addStatement("service.deleteById($L)", idArgument)
             .build()
     );
   }

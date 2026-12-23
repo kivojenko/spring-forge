@@ -43,6 +43,17 @@ public abstract class ForgeReadOnlyController<E, ID, R extends JpaRepository<E, 
     return service.exists(id);
   }
 
+  /**
+   * The ID in a path variable captured by {@code /{*id}} ({@code allowSlashes = true}): Spring includes the slash
+   * before it. Only that one is removed, so an ID that starts with a slash itself is requested with two.
+   *
+   * @param captured the captured path variable
+   * @return the ID
+   */
+  protected static String idFromPath(String captured) {
+    return captured.startsWith("/") ? captured.substring(1) : captured;
+  }
+
   private static final java.util.Map<String, java.lang.reflect.Member> ACCESSOR_CACHE =
       new java.util.concurrent.ConcurrentHashMap<>();
   private static final java.lang.reflect.Member NOT_FOUND = ForgeReadOnlyController.class.getDeclaredMethods()[0];

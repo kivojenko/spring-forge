@@ -77,6 +77,8 @@ public @interface WithRestController {
 
     /**
      * Whether default endpoints by id should allow slashes (e.g. {@code /{*id}}).
+     * Applies to {@code String} ids only. An id that itself starts with a slash needs {@code //} in the URL,
+     * which Spring Security refuses by default.
      *
      * @return true if default endpoints by id should allow slashes, false otherwise
      */
